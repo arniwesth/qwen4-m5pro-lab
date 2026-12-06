@@ -1,0 +1,1806 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Apple M5 Pro Metal 4 / NAX GPU Kernel Stack — Qwen4-35B-A3B via MLX + oMLX</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --bg-elev: #121826;
+    --bg-card: #161e2e;
+    --bg-code: #0e1420;
+    --border: #253147;
+    --border-hi: #3a4f73;
+    --text: #e6edf7;
+    --text-muted: #9aa9c1;
+    --text-dim: #6f809b;
+    --accent: #60a5fa;
+    --accent-2: #a78bfa;
+    --teal: #2dd4bf;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --green: #34d399;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+    --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+
+  [data-theme="light"] {
+    --bg: #f6f8fc;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-code: #f1f5f9;
+    --border: #dbe3ef;
+    --border-hi: #b2c2db;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-dim: #64748b;
+    --accent: #2563eb;
+    --accent-2: #7c3aed;
+    --teal: #0d9488;
+    --amber: #d97706;
+    --rose: #e11d48;
+    --green: #059669;
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top Navigation */
+  .topnav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  .topnav-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--teal), var(--accent));
+    box-shadow: 0 0 12px var(--teal);
+  }
+  .nav-links {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .nav-links a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.84rem;
+    font-weight: 500;
+    padding: 6px 10px;
+    border-radius: 8px;
+    transition: all 0.15s ease;
+  }
+  .nav-links a:hover {
+    color: var(--text);
+    background: var(--bg-card);
+  }
+  .theme-btn {
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .theme-btn:hover { border-color: var(--accent); }
+
+  /* Layout */
+  .container {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 32px 24px 96px;
+  }
+
+  /* Hero */
+  .hero {
+    background: radial-gradient(1200px 420px at 85% -20%, color-mix(in srgb, var(--accent) 18%, transparent), transparent),
+                radial-gradient(800px 380px at 10% 110%, color-mix(in srgb, var(--teal) 14%, transparent), transparent),
+                var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 36px 32px;
+    box-shadow: var(--shadow);
+    margin-bottom: 44px;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--teal);
+    background: color-mix(in srgb, var(--teal) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--teal) 30%, transparent);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    margin: 0 0 12px;
+    font-size: clamp(1.8rem, 3.2vw, 2.65rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+  .hero p.lead {
+    margin: 0 0 26px;
+    color: var(--text-muted);
+    font-size: 1.05rem;
+    max-width: 78ch;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 12px;
+  }
+  .stat-card {
+    background: color-mix(in srgb, var(--bg-card) 85%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .stat-label {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+  .stat-val {
+    font-size: 1.28rem;
+    font-weight: 700;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-sub {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .stat-card.highlight {
+    border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--green) 10%, var(--bg-card)), var(--bg-card));
+  }
+  .stat-card.highlight .stat-val { color: var(--green); }
+
+  /* Sections */
+  section {
+    margin-bottom: 56px;
+    scroll-margin-top: 76px;
+  }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .sec-num {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    padding: 3px 9px;
+    border-radius: 7px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.55rem;
+    letter-spacing: -0.02em;
+  }
+  .sec-intro {
+    color: var(--text-muted);
+    margin: 0 0 22px;
+    max-width: 82ch;
+  }
+
+  /* Cards & Panels */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    box-shadow: var(--shadow);
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 18px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 16px;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: var(--teal);
+  }
+  pre {
+    margin: 12px 0 0;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .kw { color: var(--accent-2); font-weight: 600; }
+  .ty { color: var(--teal); }
+  .fn { color: var(--accent); }
+  .cm { color: var(--text-dim); font-style: italic; }
+  .num { color: var(--amber); }
+
+  .pill {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .pill-blue { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .pill-purple { background: color-mix(in srgb, var(--accent-2) 16%, transparent); color: var(--accent-2); }
+  .pill-teal { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal); }
+  .pill-amber { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
+  .pill-green { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .pill-rose { background: color-mix(in srgb, var(--rose) 16%, transparent); color: var(--rose); }
+
+  .callout {
+    margin-top: 16px;
+    padding: 14px 18px;
+    border-radius: 11px;
+    border-left: 4px solid var(--amber);
+    background: color-mix(in srgb, var(--amber) 8%, var(--bg-card));
+    font-size: 0.92rem;
+  }
+  .callout.teal {
+    border-left-color: var(--teal);
+    background: color-mix(in srgb, var(--teal) 8%, var(--bg-card));
+  }
+  .callout strong { color: var(--text); }
+
+  /* Section 1 Interactive Pipeline */
+  .arch-wrap {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 880px) { .arch-wrap { grid-template-columns: 1fr; } }
+
+  .arch-node {
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .arch-node rect {
+    transition: all 0.18s ease;
+  }
+  .arch-node:hover rect, .arch-node.active rect {
+    stroke-width: 2.2;
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 35%, transparent));
+  }
+  .inspector-panel {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    min-height: 360px;
+  }
+  .inspector-panel h3 {
+    margin: 6px 0 10px;
+    font-size: 1.15rem;
+  }
+  .inspector-panel ul {
+    padding-left: 18px;
+    margin: 10px 0 0;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+  }
+  .inspector-panel li { margin-bottom: 6px; }
+  .file-tag {
+    display: inline-block;
+    margin-top: 12px;
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--accent);
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 6px;
+    text-decoration: none;
+  }
+  .file-tag:hover { border-color: var(--accent); }
+
+  /* Section 2 Layer Cards */
+  .layer-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  .layer-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .layer-1::before { background: var(--accent); }
+  .layer-2::before { background: var(--amber); }
+  .layer-3::before { background: linear-gradient(90deg, var(--teal), var(--green)); }
+  .layer-card h3 { margin: 2px 0; font-size: 1.08rem; }
+  .layer-card p { margin: 0; color: var(--text-muted); font-size: 0.91rem; }
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    color: var(--text-muted);
+  }
+
+  /* Section 3 Memory Ladder & Interactive NAX Fragment Grid */
+  .ladder {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .ladder-row {
+    display: grid;
+    grid-template-columns: 155px 1fr 120px;
+    gap: 12px;
+    align-items: center;
+    font-size: 0.86rem;
+  }
+  .ladder-bar-track {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    height: 22px;
+    overflow: hidden;
+    position: relative;
+  }
+  .ladder-bar {
+    height: 100%;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #09101a;
+    white-space: nowrap;
+  }
+
+  .nax-lab {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 22px;
+    align-items: start;
+    margin-top: 18px;
+  }
+  @media (max-width: 900px) { .nax-lab { grid-template-columns: 1fr; } }
+
+  .frag-grid-wrap {
+    overflow-x: auto;
+  }
+  .frag-grid {
+    display: grid;
+    grid-template-columns: 28px repeat(16, minmax(22px, 1fr));
+    gap: 3px;
+    user-select: none;
+  }
+  .frag-hdr {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    text-align: center;
+    padding: 2px 0;
+  }
+  .frag-cell {
+    aspect-ratio: 1;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.1s, box-shadow 0.12s, opacity 0.12s;
+    font-weight: 600;
+  }
+  .frag-cell.dimmed { opacity: 0.22; }
+  .frag-cell.active {
+    transform: scale(1.12);
+    z-index: 2;
+    border-color: #ffffff;
+    box-shadow: 0 0 10px rgba(255,255,255,0.45);
+  }
+  .lane-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0 14px;
+    flex-wrap: wrap;
+  }
+  .lane-controls input[type="range"] {
+    flex: 1;
+    min-width: 140px;
+    accent-color: var(--teal);
+  }
+  .btn-sm {
+    background: var(--bg-code);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 11px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-sm:hover, .btn-sm.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg-code));
+    color: var(--accent);
+  }
+
+  /* Section 4 Roofline & Traffic Bars */
+  .roofline-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 920px) { .roofline-grid { grid-template-columns: 1fr; } }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 14px 0 10px;
+    flex-wrap: wrap;
+  }
+  .slider-row input[type="range"] {
+    flex: 1;
+    min-width: 160px;
+    accent-color: var(--accent);
+  }
+  .kpi-mini-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .kpi-mini {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .kpi-mini .k { font-size: 0.73rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-mini .v { font-size: 1.12rem; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
+
+  .compare-box {
+    margin-top: 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 720px) { .compare-box { grid-template-columns: 1fr; } }
+  .bar-compare {
+    height: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #0b0f17;
+    margin-top: 8px;
+  }
+
+  /* Section 5: 5-Launch Stepper + Compaction Simulator */
+  .stepper-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 820px) { .stepper-tabs { grid-template-columns: 1fr 1fr; } }
+  .step-tab {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.16s ease;
+    color: var(--text);
+  }
+  .step-tab:hover { border-color: var(--border-hi); transform: translateY(-1px); }
+  .step-tab.active {
+    border-color: var(--teal);
+    background: color-mix(in srgb, var(--teal) 10%, var(--bg-card));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--teal) 30%, transparent);
+  }
+  .step-tab .s-idx {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--teal);
+    text-transform: uppercase;
+  }
+  .step-tab .s-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    margin-top: 3px;
+  }
+  .step-tab .s-sub {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .step-detail {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 880px) { .step-detail { grid-template-columns: 1fr; } }
+
+  .compaction-grid {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 3px;
+    margin-top: 10px;
+  }
+  .z-slot {
+    height: 22px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+  }
+  .z-shared { background: var(--amber); color: #111; }
+  .z-active { background: var(--teal); color: #071318; }
+  .z-skip { background: var(--bg-code); color: var(--text-dim); border: 1px dashed var(--border); }
+
+  /* Traffic Table */
+  table.data-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    margin-top: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  table.data-tbl th, table.data-tbl td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  table.data-tbl th:first-child, table.data-tbl td:first-child { text-align: left; }
+  table.data-tbl th {
+    color: var(--text-dim);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  table.data-tbl tr.hi td {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    font-weight: 600;
+  }
+
+  /* Roadmap Cards */
+  .road-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    background: var(--bg-elev);
+  }
+  .road-card.done {
+    border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+  }
+  .road-card h4 { margin: 8px 0 6px; font-size: 1rem; }
+  .road-card p { margin: 0; font-size: 0.88rem; color: var(--text-muted); }
+
+  footer {
+    margin-top: 64px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 0.84rem;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>M5 Pro Metal 4 / NAX Kernel Stack</span>
+    </div>
+    <div class="nav-links">
+      <a href="#pipeline">1. Execution Path</a>
+      <a href="#layers">2. 3 Kernel Layers</a>
+      <a href="#nax">3. GPU &amp; NAX Tiles</a>
+      <a href="#roofline">4. Roofline &amp; Traffic</a>
+      <a href="#dedup">5. 5-Launch MoE Kernel</a>
+      <a href="#roadmap">6. Roadmap</a>
+      <button class="theme-btn" id="themeToggle" type="button">Light Mode</button>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="eyebrow">Apple M5 Pro &bull; applegpu_g17s &bull; Qwen4-35B-A3B-oQ4e-mtp</div>
+    <h1>How the Metal 4 &amp; NAX GPU Kernel Stack Runs Qwen4 via MLX + oMLX</h1>
+    <p class="lead">
+      A visual, code-grounded tour from Python model code down to the 20 GPU cores, per-core Neural Accelerators (NAX),
+      and unified memory fabric—showing exactly how our 5-launch JIT Metal 4 kernel cuts 40-layer cold-DRAM MoE verify from <strong>20.33 ms &rarr; 11.44 ms</strong> at <code>M=16</code> (and <strong>11.42 &rarr; 8.98 ms</strong> at <code>M=8</code>).
+    </p>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">GPU Hardware</div>
+        <div class="stat-val">20 Cores + NAX</div>
+        <div class="stat-sub">Metal 4 per-core 16×32×16 tensor units</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Unified Memory</div>
+        <div class="stat-val">48 GB @ 307 GB/s</div>
+        <div class="stat-sub">Zero-copy LPDDR5X shared CPU/GPU</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Model Geometry</div>
+        <div class="stat-val">40L &bull; 256 Experts</div>
+        <div class="stat-sub">30 GDN + 10 QSA, top-8 routed + 1 shared</div>
+      </div>
+      <div class="stat-card highlight">
+        <div class="stat-label">NAX MoE Verify (M=16)</div>
+        <div class="stat-val">20.33 &rarr; 11.44 ms</div>
+        <div class="stat-sub">236–240 GB/s sustained (78% of peak DRAM)</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: EXECUTION PATH -->
+  <section id="pipeline">
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <h2>End-to-End Execution Path: Python to M5 Silicon</h2>
+    </div>
+    <p class="sec-intro">
+      Python never touches tensor bytes directly. MLX builds a lazy graph, encodes Metal Command Buffers, and streams
+      resident weights through unified memory directly into your 20 GPU cores. <strong>Click any block below</strong> to inspect what happens at that layer.
+    </p>
+
+    <div class="card">
+      <div class="arch-wrap">
+        <svg viewBox="0 0 640 430" width="100%" aria-label="End-to-end execution pipeline diagram">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa" />
+            </marker>
+            <linearGradient id="gBlue" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#1e3a5f" />
+              <stop offset="100%" stop-color="#172540" />
+            </linearGradient>
+            <linearGradient id="gTeal" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#123d42" />
+              <stop offset="100%" stop-color="#102733" />
+            </linearGradient>
+            <linearGradient id="gPurple" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#2e1f54" />
+              <stop offset="100%" stop-color="#1d1838" />
+            </linearGradient>
+          </defs>
+
+          <!-- Node 1: Python -->
+          <g class="arch-node active" data-node="python">
+            <rect x="20" y="12" width="600" height="54" rx="10" fill="url(#gBlue)" stroke="#60a5fa" stroke-width="1.6" />
+            <text x="38" y="34" fill="#e6edf7" font-size="13.5" font-weight="700">1. Python Model &amp; oMLX Patches</text>
+            <text x="38" y="53" fill="#9aa9c1" font-size="11.2">Records lazy ops + JIT mx.fast.metal_kernel() dispatches (no GPU stall yet)</text>
+          </g>
+          <line x1="320" y1="66" x2="320" y2="86" stroke="#60a5fa" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Node 2: MLX Graph & Command Buffers -->
+          <g class="arch-node" data-node="mlx">
+            <rect x="20" y="90" width="600" height="62" rx="10" fill="url(#gPurple)" stroke="#a78bfa" stroke-width="1.4" />
+            <text x="38" y="113" fill="#e6edf7" font-size="13.5" font-weight="700">2. MLX Lazy Graph &rarr; Metal Command Buffers</text>
+            <text x="38" y="131" fill="#c4b5fd" font-size="11.2">mx.eval() compiles JIT MSL (zero Xcode) &bull; encodes compute passes &bull; commits per ~50 MB input cap</text>
+            <text x="38" y="145" fill="#9aa9c1" font-size="10.5">Trick in qwen35_moe_routed_decode.py: bind 1-expert view at offset 0 to avoid extra commits</text>
+          </g>
+          <line x1="320" y1="152" x2="320" y2="172" stroke="#60a5fa" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Node 3: 20 GPU Cores -->
+          <g class="arch-node" data-node="cores">
+            <rect x="20" y="176" width="600" height="106" rx="12" fill="url(#gTeal)" stroke="#2dd4bf" stroke-width="1.5" />
+            <text x="38" y="198" fill="#e6edf7" font-size="13.5" font-weight="700">3. Apple M5 Pro GPU — 20 Parallel Cores (applegpu_g17s)</text>
+            <!-- Mini 20 core tiles (10x2) -->
+            <g id="coreGridSvg"></g>
+            <text x="38" y="272" fill="#99f6e4" font-size="10.8">Each core: Scalar/SIMD ALUs + Metal 4 NAX Tensor Unit + Registers + Threadgroup SRAM + L1 Cache</text>
+          </g>
+          <line x1="320" y1="282" x2="320" y2="302" stroke="#60a5fa" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Node 4: L2 + SLC -->
+          <g class="arch-node" data-node="cache">
+            <rect x="20" y="306" width="600" height="44" rx="10" fill="#182235" stroke="#fbbf24" stroke-width="1.3" />
+            <text x="38" y="326" fill="#fde68a" font-size="13" font-weight="700">4. Shared GPU L2 Cache &harr; System Level Cache (SLC)</text>
+            <text x="38" y="342" fill="#9aa9c1" font-size="10.8">Absorbs activation reuse (x, H), routing lookup tables, scales/biases, and cross-core traffic</text>
+          </g>
+          <line x1="320" y1="350" x2="320" y2="370" stroke="#60a5fa" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Node 5: Unified Memory -->
+          <g class="arch-node" data-node="dram">
+            <rect x="20" y="374" width="600" height="48" rx="10" fill="#1b1826" stroke="#fb7185" stroke-width="1.5" />
+            <text x="38" y="395" fill="#fecdd3" font-size="13.2" font-weight="700">5. 48 GB Unified LPDDR5X DRAM (~307 GB/s Peak)</text>
+            <text x="38" y="412" fill="#9aa9c1" font-size="10.8">Zero-copy resident weights (Qwen4-35B-A3B + DFlash2) — THE primary speed limit during decode/verify</text>
+          </g>
+        </svg>
+
+        <div class="inspector-panel" id="archInspector">
+          <!-- populated by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: THE 3 KERNEL LAYERS -->
+  <section id="layers">
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <h2>The 3 Kernel Layers in oMLX</h2>
+    </div>
+    <p class="sec-intro">
+      oMLX mixes stock MLX ops, ahead-of-time C++/Metal libraries, and ~260 runtime-JIT inline Metal shaders. All four
+      items on the M5 Pro optimization roadmap live in <strong>Layer 3</strong>—giving instant edit-and-benchmark iteration with zero Xcode installs.
+    </p>
+
+    <div class="grid-3">
+      <div class="card layer-card layer-1">
+        <div><span class="pill pill-blue">Layer 1 &bull; Stock Built-ins</span></div>
+        <h3>MLX Built-in Metal Kernels</h3>
+        <p>
+          Prebuilt into <code>mlx 0.32.5</code>. Handles general dense &amp; quantized ops: <code>quantized_matmul</code>,
+          <code>gather_qmm</code>, SDPA, norms, and fallback shapes (like long prefill or unsupported quant formats).
+        </p>
+        <div class="meta-row"><span>Compile time:</span><strong>Prebuilt in pip wheel</strong></div>
+        <div class="meta-row"><span>Xcode needed?</span><strong>No</strong></div>
+      </div>
+
+      <div class="card layer-card layer-2">
+        <div><span class="pill pill-amber">Layer 2 &bull; Precompiled .metallib</span></div>
+        <h3>C++ / Metal Extensions</h3>
+        <p>
+          Lives in <code>omlx/custom_kernels/{attention,lowbit,oqh,quant_matmul,sparse_index}</code>. Compiled offline
+          into binary <code>.metallib</code> archives with C++ bindings for specialized custom primitives.
+        </p>
+        <div class="meta-row"><span>Compile time:</span><strong>Offline via <code>xcrun metal</code></strong></div>
+        <div class="meta-row"><span>Xcode needed?</span><strong>Yes (to rebuild)</strong></div>
+      </div>
+
+      <div class="card layer-card layer-3">
+        <div><span class="pill pill-teal">Layer 3 &bull; Runtime-JIT (~260 shaders)</span></div>
+        <h3><code>mx.fast.metal_kernel(...)</code></h3>
+        <p>
+          Raw MSL strings embedded inside Python modules. Compiled on the fly by the <strong>macOS Metal driver</strong>—including
+          Metal 4 <code>matmul2d</code> NAX instructions ported into <code>omlx_nax</code> via <code>nax_tiles.py</code>!
+        </p>
+        <div class="meta-row"><span>Compile time:</span><strong>JIT on first call (cached)</strong></div>
+        <div class="meta-row"><span>Xcode needed?</span><strong>Zero Xcode dependency</strong></div>
+      </div>
+    </div>
+
+    <div class="callout teal">
+      <strong>Why <code>nax_tiles.py</code> exists:</strong> MLX's own NAX 16×16 tile helpers live inside MLX's private
+      <code>.metallib</code> and aren't visible to JIT strings. So <code>omlx/custom_kernels/nax_tiles.py</code> ports
+      those exact Metal Performance Primitives wrappers (<code>#include &lt;MetalPerformancePrimitives/MetalPerformancePrimitives.h&gt;</code>)
+      into <code>namespace omlx_nax</code>—giving pure-Python JIT shaders first-class access to M5's tensor silicon.
+    </div>
+  </section>
+
+  <!-- SECTION 3: EXECUTION HIERARCHY & INTERACTIVE NAX FRAGMENT EXPLORER -->
+  <section id="nax">
+    <div class="sec-head">
+      <span class="sec-num">03</span>
+      <h2>GPU Hierarchy, Memory Ladder &amp; M5 NAX <code>BaseNAXFrag</code></h2>
+    </div>
+    <p class="sec-intro">
+      Understanding why NAX crushes scalar <code>qmv_fast</code> for multi-row verify starts with how 32 lockstep lanes
+      in a simdgroup hold a matrix fragment directly in registers and feed M5's dedicated matrix hardware.
+    </p>
+
+    <div class="grid-2" style="margin-bottom: 18px;">
+      <!-- Execution Hierarchy -->
+      <div class="card">
+        <span class="pill pill-purple">Compute Hierarchy</span>
+        <h3 style="margin: 8px 0 12px;">Grid &rarr; Threadgroup &rarr; Simdgroup &rarr; Lane</h3>
+        <svg viewBox="0 0 460 220" width="100%" aria-label="GPU execution hierarchy">
+          <rect x="6" y="6" width="448" height="208" rx="12" fill="#101829" stroke="#3b82f6" stroke-width="1.5" />
+          <text x="18" y="26" fill="#93c5fd" font-size="12" font-weight="700">GRID — e.g. (128, 32, max_u + 1) across 20 GPU cores</text>
+
+          <rect x="20" y="38" width="420" height="162" rx="10" fill="#152036" stroke="#a78bfa" stroke-width="1.4" />
+          <text x="32" y="58" fill="#d8b4fe" font-size="11.5" font-weight="700">THREADGROUP — S=4 simdgroups (128 threads), shares fast TG SRAM</text>
+
+          <rect x="34" y="70" width="392" height="116" rx="9" fill="#102930" stroke="#2dd4bf" stroke-width="1.4" />
+          <text x="46" y="90" fill="#5eead4" font-size="11.5" font-weight="700">SIMDGROUP — 32 lockstep lanes (runs NAX matmul2d cooperatively)</text>
+
+          <rect x="48" y="102" width="174" height="70" rx="7" fill="#1c2a3a" stroke="#fbbf24" stroke-width="1.2" />
+          <text x="58" y="121" fill="#fde68a" font-size="11" font-weight="700">Lane 0..31 (Private Regs)</text>
+          <text x="58" y="138" fill="#cbd5e1" font-size="10">• 8 elems/frag (vec&lt;T,8&gt;)</text>
+          <text x="58" y="153" fill="#cbd5e1" font-size="10">• FP32 acc[0], acc[1]</text>
+          <text x="58" y="166" fill="#cbd5e1" font-size="10">• wv[] loaded via uint2/uint4</text>
+
+          <rect x="234" y="102" width="178" height="70" rx="7" fill="#1f1c33" stroke="#34d399" stroke-width="1.2" />
+          <text x="244" y="121" fill="#6ee7b7" font-size="11" font-weight="700">Simdgroup Ops (No SRAM)</text>
+          <text x="244" y="138" fill="#cbd5e1" font-size="10">• simd_sum() / prefix_sum()</text>
+          <text x="244" y="153" fill="#cbd5e1" font-size="10">• Frag::mma (16×32×16)</text>
+          <text x="244" y="166" fill="#cbd5e1" font-size="10">• 8,192 MACs in 1 NAX op</text>
+        </svg>
+      </div>
+
+      <!-- Memory Ladder -->
+      <div class="card">
+        <span class="pill pill-teal">Memory Hierarchy</span>
+        <h3 style="margin: 8px 0 12px;">Speed Ladder (Fastest &rarr; Bottleneck)</h3>
+        <div class="ladder">
+          <div class="ladder-row">
+            <strong>Registers</strong>
+            <div class="ladder-bar-track"><div class="ladder-bar" style="width:100%; background:linear-gradient(90deg,#34d399,#2dd4bf);">Multi-TB/s &bull; 0-cycle</div></div>
+            <span style="color:var(--text-muted);font-size:0.78rem;">Per-lane private</span>
+          </div>
+          <div class="ladder-row">
+            <strong>Threadgroup SRAM</strong>
+            <div class="ladder-bar-track"><div class="ladder-bar" style="width:82%; background:linear-gradient(90deg,#2dd4bf,#60a5fa);">~TB/s &bull; ~few cycles</div></div>
+            <span style="color:var(--text-muted);font-size:0.78rem;"><code>tg_mask</code>, <code>red[]</code></span>
+          </div>
+          <div class="ladder-row">
+            <strong>L1 Cache (per core)</strong>
+            <div class="ladder-bar-track"><div class="ladder-bar" style="width:65%; background:linear-gradient(90deg,#60a5fa,#818cf8);">High BW &bull; low latency</div></div>
+            <span style="color:var(--text-muted);font-size:0.78rem;">Activations <code>x</code></span>
+          </div>
+          <div class="ladder-row">
+            <strong>GPU L2 + SLC</strong>
+            <div class="ladder-bar-track"><div class="ladder-bar" style="width:45%; background:linear-gradient(90deg,#a78bfa,#fbbf24);">Shared fabric cache</div></div>
+            <span style="color:var(--text-muted);font-size:0.78rem;">Scales, <code>H</code>, tables</span>
+          </div>
+          <div class="ladder-row">
+            <strong>48 GB Unified DRAM</strong>
+            <div class="ladder-bar-track"><div class="ladder-bar" style="width:24%; background:linear-gradient(90deg,#fb7185,#f43f5e); color:#fff;">307 GB/s</div></div>
+            <span style="color:var(--rose);font-weight:700;font-size:0.78rem;">All model weights</span>
+          </div>
+        </div>
+        <p style="font-size:0.86rem; color:var(--text-muted); margin: 14px 0 0;">
+          Every single time we fuse SwiGLU in registers or avoid re-reading an expert from DRAM, we stay at the top of
+          this ladder instead of falling off the cliff to 307 GB/s.
+        </p>
+      </div>
+    </div>
+
+    <!-- Interactive BaseNAXFrag Visualizer -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <span class="pill pill-green">Interactive Hardware Map &bull; nax_tiles.py L110–130</span>
+          <h3 style="margin:6px 0 4px;">Live 32-Lane <code>BaseNAXFrag</code> 16&times;16 Fragment Explorer</h3>
+          <p style="margin:0; font-size:0.88rem; color:var(--text-muted);">
+            Hover or click any cell (or slide Lane 0–31) to see the exact <strong>8 elements</strong> (2 rows separated by <code>kElemRowsJump=8</code> &times; 4 contiguous columns) owned by that lane inside M5's NAX register file.
+          </p>
+        </div>
+      </div>
+
+      <div class="lane-controls">
+        <label for="laneSlider" style="font-family:var(--mono); font-size:0.84rem; font-weight:700;">Lane: <span id="laneNum" style="color:var(--teal);">0</span></label>
+        <input id="laneSlider" type="range" min="0" max="31" value="0" />
+        <button type="button" class="btn-sm" id="btnAllLanes">Show All 32 Lanes</button>
+        <button type="button" class="btn-sm" id="btnNextLane">Next Lane &rarr;</button>
+      </div>
+
+      <div class="nax-lab">
+        <div class="frag-grid-wrap">
+          <div class="frag-grid" id="fragGrid"></div>
+        </div>
+
+        <div>
+          <div style="background:var(--bg-elev); border:1px solid var(--border); border-radius:11px; padding:15px 16px;">
+            <div style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-dim); font-weight:700;">Selected Lane Mapping</div>
+            <div id="laneReadout" style="margin-top:8px; font-family:var(--mono); font-size:0.85rem; line-height:1.7;"></div>
+          </div>
+
+          <pre style="margin-top:12px;"><span class="cm">// nax_tiles.py L124-130 (exact hardware layout)</span>
+<span class="kw">const</span> ushort qid = lane &gt;&gt; <span class="num">2</span>;
+<span class="kw">const</span> short fm  = (qid &amp; <span class="num">4</span>) | ((lane &gt;&gt; <span class="num">1</span>) &amp; <span class="num">3</span>); <span class="cm">// 0..7</span>
+<span class="kw">const</span> short fn  = ((qid &amp; <span class="num">2</span>) | (lane &amp; <span class="num">1</span>)) * <span class="num">4</span>; <span class="cm">// 0,4,8,12</span>
+<span class="cm">// Owns rows {fm, fm+8} × cols {fn..fn+3} = vec&lt;T,8&gt;</span></pre>
+        </div>
+      </div>
+
+      <!-- Scalar vs NAX comparison -->
+      <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--border);">
+        <h3 style="margin:0 0 12px; font-size:1.05rem;">Scalar SIMD (<code>qmv_fast</code>) vs. M5 NAX (<code>BaseNAXFrag::mma</code>)</h3>
+        <div class="grid-2">
+          <div style="background:var(--bg-elev); border:1px solid var(--border); border-radius:11px; padding:14px 16px;">
+            <span class="pill pill-rose">Old Path: qmv_fast (M separate slices)</span>
+            <p style="font-size:0.88rem; color:var(--text-muted); margin:8px 0 0;">
+              Built for <strong>M = 1</strong> matrix-vector multiply using scalar ALU FMAs. At <code>M = 8</code>,
+              it launches 8 independent 1-row sweeps: reloading the 130 MB shared expert 8&times;, reloading overlapping
+              routed experts once per hitting token, and repeating 4-bit/8-bit dequantization on every row.
+            </p>
+          </div>
+          <div style="background:var(--bg-elev); border:1px solid color-mix(in srgb, var(--teal) 45%, var(--border)); border-radius:11px; padding:14px 16px;">
+            <span class="pill pill-teal">New Path: NAX matmul2d (16 &times; 32 &times; 16)</span>
+            <p style="font-size:0.88rem; color:var(--text-muted); margin:8px 0 0;">
+              Loads &amp; dequantizes weights <strong>once</strong> into <code>B[0], B[1]</code>, packs up to <strong>16 tokens</strong>
+              into <code>A</code>, and executes <code>gemm_op.run(ct_a, ct_b, ct_c)</code> on the core's NAX engine—computing
+              <strong>8,192 MACs</strong> (16&times;32&times;16) into FP32 accumulators <code>acc[0], acc[1]</code> in one cooperative simdgroup op!
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: ROOFLINE MODEL & BYTE-LEVEL TRAFFIC -->
+  <section id="roofline">
+    <div class="sec-head">
+      <span class="sec-num">04</span>
+      <h2>Roofline Model &amp; Why 307 GB/s Dominates Decode / Verify</h2>
+    </div>
+    <p class="sec-intro">
+      With 4-bit g64 affine weights (<code>~0.5625 B/weight</code> including BF16 scales + biases), arithmetic intensity is
+      <code>I &approx; 2M / 0.5625 &approx; 3.56 &times; M</code> FLOPs/byte. Drag the slider below to move across the roofline from
+      single-token decode (<code>M=1</code>) through DFlash2 verify (<code>M=8</code>) to prompt prefill (<code>M=512</code>).
+    </p>
+
+    <div class="card">
+      <div class="roofline-grid">
+        <div>
+          <svg id="rooflineSvg" viewBox="0 0 560 320" width="100%" aria-label="Roofline model chart"></svg>
+
+          <div class="slider-row">
+            <span style="font-size:0.84rem; font-weight:700;">Verify Rows <code>M</code>:</span>
+            <input id="mSlider" type="range" min="1" max="16" value="8" />
+            <span id="mValLabel" style="font-family:var(--mono); font-weight:700; color:var(--accent); min-width:52px;">M = 8</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-sm preset-m" data-m="1">M=1 Decode</button>
+            <button type="button" class="btn-sm preset-m" data-m="3">M=3 Verify</button>
+            <button type="button" class="btn-sm preset-m" data-m="6">M=6 Verify</button>
+            <button type="button" class="btn-sm preset-m active" data-m="8">M=8 DFlash2</button>
+            <button type="button" class="btn-sm preset-m" data-m="512">M=512 Prefill</button>
+          </div>
+        </div>
+
+        <div>
+          <span class="pill pill-blue">Live Operating Point</span>
+          <div class="kpi-mini-grid">
+            <div class="kpi-mini">
+              <div class="k">Arithmetic Intensity</div>
+              <div class="v" id="kpiAI" style="color:var(--teal);">28.4 F/B</div>
+            </div>
+            <div class="kpi-mini">
+              <div class="k">Bottleneck Regime</div>
+              <div class="v" id="kpiRegime" style="color:var(--rose); font-size:0.95rem;">DRAM BW Bound</div>
+            </div>
+            <div class="kpi-mini">
+              <div class="k">Unique Experts / Layer</div>
+              <div class="v" id="kpiUnique">~48 / 256</div>
+            </div>
+            <div class="kpi-mini">
+              <div class="k">Min DRAM Read (40L)</div>
+              <div class="v" id="kpiBytes">5.41 GB</div>
+            </div>
+            <div class="kpi-mini">
+              <div class="k">Floor @ 307 GB/s</div>
+              <div class="v" id="kpiFloor307" style="color:var(--green);">17.6 ms</div>
+            </div>
+            <div class="kpi-mini">
+              <div class="k">Floor @ 260 GB/s</div>
+              <div class="v" id="kpiFloor260" style="color:var(--amber);">20.8 ms</div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px; font-size:0.84rem; color:var(--text-muted);" id="kpiExplain"></div>
+        </div>
+      </div>
+
+      <!-- Exact Weight Traffic Table -->
+      <div style="margin-top:24px; padding-top:18px; border-top:1px solid var(--border);">
+        <h3 style="margin:0 0 6px; font-size:1.05rem;">Exact Qwen4-35B-A3B Weight Traffic Budget (<code>kernel-roadmap.md</code>)</h3>
+        <p style="margin:0 0 10px; font-size:0.86rem; color:var(--text-muted);">
+          Fixed dense traffic per verify cycle is <strong>2.01 GB</strong> (30 GDN + 10 QSA + 130 MB shared experts + 80 HC blocks + <strong>413.2 MB</strong> 6-bit <code>lm_head</code> + ~200 MB DFlash2). Each unique routed expert adds <strong>1.77 MB</strong>/layer.
+        </p>
+
+        <div id="trafficBars" style="display:flex; flex-direction:column; gap:10px; margin:14px 0;"></div>
+
+        <div style="overflow-x:auto;">
+          <table class="data-tbl">
+            <thead>
+              <tr>
+                <th>Verify Rows</th>
+                <th>Unique Experts/L</th>
+                <th>Dense Fixed</th>
+                <th>MoE (40L)</th>
+                <th>Min DRAM</th>
+                <th>Floor @307</th>
+                <th>Floor @260</th>
+                <th>Pre-NAX Baseline</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>M = 1</code></td><td>8</td><td>2.01 GB</td><td>0.57 GB</td><td><strong>2.57 GB</strong></td><td>8.4 ms</td><td>9.9 ms</td><td>~17–19 ms</td></tr>
+              <tr><td><code>M = 3</code></td><td>~21</td><td>2.01 GB</td><td>1.49 GB</td><td><strong>3.49 GB</strong></td><td>11.4 ms</td><td>13.4 ms</td><td>~24 ms</td></tr>
+              <tr><td><code>M = 6</code></td><td>~38</td><td>2.01 GB</td><td>2.69 GB</td><td><strong>4.70 GB</strong></td><td>15.3 ms</td><td>18.1 ms</td><td>~29–31 ms</td></tr>
+              <tr class="hi"><td><code>M = 8</code></td><td>~48</td><td>2.01 GB</td><td>3.40 GB</td><td><strong>5.41 GB</strong></td><td>17.6 ms</td><td>20.8 ms</td><td>~31–36 ms</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Benchmark Win Callout -->
+      <div class="compare-box">
+        <div style="background:var(--bg-elev); border:1px solid var(--border); border-radius:12px; padding:16px;">
+          <div style="font-size:0.78rem; color:var(--text-dim); text-transform:uppercase; font-weight:700;">Before &bull; Scalar <code>routed_verify_window</code> (40L cold-DRAM, M=16)</div>
+          <div class="bar-compare" style="width:100%; background:linear-gradient(90deg,#fb7185,#f43f5e); color:#fff;">20.33 ms (M=8: 11.42 ms &bull; M=12: 15.74 ms)</div>
+          <p style="font-size:0.83rem; color:var(--text-muted); margin:8px 0 0;">
+            Reloads 130 MB shared expert M&times; + reloads duplicate routed experts once per hitting token on scalar ALU.
+          </p>
+        </div>
+        <div style="background:var(--bg-elev); border:1px solid color-mix(in srgb, var(--green) 45%, var(--border)); border-radius:12px; padding:16px;">
+          <div style="font-size:0.78rem; color:var(--green); text-transform:uppercase; font-weight:700;">After &bull; 5-Launch NAX <code>qwen35_moe_dedup_nax.py</code> (M=16)</div>
+          <div class="bar-compare" style="width:56.3%; background:linear-gradient(90deg,#34d399,#2dd4bf);">11.44 ms &bull; 1.78&times; faster</div>
+          <p style="font-size:0.83rem; color:var(--text-muted); margin:8px 0 0;">
+            <strong>M=6:</strong> 9.22&rarr;8.14 ms &bull; <strong>M=8:</strong> 11.42&rarr;8.98 ms (1.27&times;) &bull; <strong>M=12:</strong> 15.74&rarr;10.33 ms (1.52&times;) &bull; <strong>236–240 GB/s</strong> end-to-end (78% peak DRAM)!
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: 5-LAUNCH KERNEL STEP-BY-STEP + COMPACTION SIMULATOR -->
+  <section id="dedup">
+    <div class="sec-head">
+      <span class="sec-num">05</span>
+      <h2>Inside Our 5-Launch Kernel: <code>qwen35_moe_dedup_nax.py</code></h2>
+    </div>
+    <p class="sec-intro">
+      Active for non-row-exact verify &amp; batched decode windows (<code>5 &le; M &le; 16</code>). Every step runs on the GPU
+      with <strong>zero CPU-GPU sync</strong>. Click each launch below to inspect its exact grid, algorithm, and real MSL code.
+    </p>
+
+    <div class="stepper-tabs" id="stepperTabs">
+      <button type="button" class="step-tab active" data-step="0">
+        <div class="s-idx">Launch 1</div>
+        <div class="s-title">Router GEMV</div>
+        <div class="s-sub"><code>[M,2048]&rarr;[M,256]</code></div>
+      </button>
+      <button type="button" class="step-tab" data-step="1">
+        <div class="s-idx">Launch 2</div>
+        <div class="s-title">TopK + Compact + ShGate</div>
+        <div class="s-sub">1 TG &bull; 0 CPU sync</div>
+      </button>
+      <button type="button" class="step-tab" data-step="2">
+        <div class="s-idx">Launch 3</div>
+        <div class="s-title">NAX Gate+Up + SwiGLU</div>
+        <div class="s-sub"><code>z=0</code> shared, <code>z&ge;1</code> routed</div>
+      </button>
+      <button type="button" class="step-tab" data-step="3">
+        <div class="s-idx">Launch 4</div>
+        <div class="s-title">NAX Down + Scale</div>
+        <div class="s-sub">32 cols/TG &bull; in-reg mult</div>
+      </button>
+      <button type="button" class="step-tab" data-step="4">
+        <div class="s-idx">Launch 5</div>
+        <div class="s-title">Vec4 Combine</div>
+        <div class="s-sub">9 slots &rarr; <code>Y[M,2048]</code></div>
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="step-detail" id="stepDetail">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- Interactive GPU Compaction & Grid.z Early-Exit Visualizer -->
+    <div class="card" style="margin-top:18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <span class="pill pill-amber">Interactive Zero-Sync Dispatch Visualizer</span>
+          <h3 style="margin:6px 0 4px;">How <code>grid.z = max_u + 1</code> Avoids a CPU-GPU Sync Stall</h3>
+          <p style="margin:0; font-size:0.87rem; color:var(--text-muted);">
+            At <code>M = 8</code>, <code>top_k = 8</code>, there are 64 token-expert pairs (<code>max_u = 64</code>). Launch 2 deduplicates them into
+            <code>u_count</code> unique experts in threadgroup SRAM. Launches 3 &amp; 4 dispatch <code>65</code> slices along <code>grid.z</code>:
+            <span style="color:var(--amber);font-weight:700;">z=0</span> runs the shared expert,
+            <span style="color:var(--teal);font-weight:700;">z=1..u_count</span> run each unique routed expert <em>once</em>, and
+            <span style="color:var(--text-dim);font-weight:700;">z &gt; u_count</span> exit on line 162 in nanoseconds!
+          </p>
+        </div>
+        <button type="button" class="btn-sm" id="rerollCompaction">Simulate New DFlash2 Batch</button>
+      </div>
+
+      <div id="compactionStats" style="margin-top:12px; font-family:var(--mono); font-size:0.84rem; color:var(--text);"></div>
+      <div class="compaction-grid" id="compactionGrid"></div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: NEXT TARGETS ROADMAP -->
+  <section id="roadmap">
+    <div class="sec-head">
+      <span class="sec-num">06</span>
+      <h2>Kernel Roadmap &amp; What to Explore Next</h2>
+    </div>
+    <p class="sec-intro">
+      From <code>docs/kernel-roadmap.md</code> and <code>README.md</code>—completed M5 Pro NAX wins and where the remaining unclaimed bandwidth lives on 20 GPU cores.
+    </p>
+
+    <div class="grid-2">
+      <div class="road-card done">
+        <span class="pill pill-green">Completed &bull; omlx@5dc12c0</span>
+        <h4>Expert-Deduplicated + Shared-Once NAX MoE Verify</h4>
+        <p><code>omlx/patches/qwen35_moe_dedup_nax.py</code> — 5-launch GPU-compacted NAX verify for <code>M=5..16</code>. Cut 40L cold-DRAM MoE verify from <strong>20.33 &rarr; 11.44 ms</strong> at <code>M=16</code> (<strong>11.42 &rarr; 8.98 ms</strong> at <code>M=8</code>), sustaining <strong>236–240 GB/s</strong>.</p>
+      </div>
+
+      <div class="road-card done">
+        <span class="pill pill-green">Completed &bull; omlx@b58530e</span>
+        <h4>QSA Fused Masked Verify Dispatch on M5 NAX (&le; 16 rows)</h4>
+        <p>Removed the stale <code>not is_nax_available()</code> gate on <code>prefer_masked</code> for <code>&le; 16</code> rows, accelerating rank-2 text-only QSA verify by <strong>1.23&times;–2.62&times;</strong> (<code>-2.0 to -12.6 ms/cycle</code> across 2.5K–32K context).</p>
+      </div>
+
+      <div class="road-card">
+        <span class="pill pill-blue">Next &bull; High Impact</span>
+        <h4>6-bit &amp; 4-bit NAX <code>skinny_qmm</code> + <code>M=17..32</code> MoE</h4>
+        <p>Lower <code>min_rows</code> on <code>nax_skinny_qmm</code> for the <strong>413.2 MB</strong> 6-bit <code>lm_head</code> &amp; 4-bit QSA at <code>M=2..8</code>, and extend <code>qwen35_moe_dedup_nax</code> to <code>M=17..32</code> (<code>RF=2</code>) for high-concurrency batching.</p>
+      </div>
+
+      <div class="road-card">
+        <span class="pill pill-purple">Next &bull; Fusion &amp; 20-Core Tuning</span>
+        <h4>Hyper-Connections V2 (<code>M=7..16</code>) &amp; 20-Core Split-K</h4>
+        <p>Extend fused Hyper-Connections V2 in <code>hc_fused.py</code> past <code>_V2_MAX_ROWS = 6</code> across all 80 sites, and parameterize split-K / simdgroup occupancy by <code>get_gpu_core_count() == 20</code>.</p>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:20px; border-left-color:var(--accent); background:color-mix(in srgb, var(--accent) 8%, var(--bg-card));">
+      <strong>Source repositories:</strong> Benchmarks, profilers, and standalone NAX prototypes live in
+      <a href="https://github.com/arniwesth/qwen4-m5pro-lab" style="color:var(--accent); font-weight:600;">arniwesth/qwen4-m5pro-lab</a>;
+      live custom Metal 4 / NAX kernel patches live on the <code>custom-m5pro</code> branch of
+      <a href="https://github.com/arniwesth/omlx" style="color:var(--accent); font-weight:600;">arniwesth/omlx</a>.
+    </div>
+  </section>
+
+  <footer>
+    <div>Grounded in live files: <code>kernel-roadmap.md</code> &bull; <code>nax_tiles.py</code> &bull; <code>qwen35_moe_dedup_nax.py</code> &bull; <code>qwen35_moe_routed_decode.py</code></div>
+    <div>Offline single-file visual guide &bull; Zero external dependencies</div>
+  </footer>
+</main>
+
+<script>
+// ─── Theme Toggle ────────────────────────────────────────────────────────────
+const themeBtn = document.getElementById("themeToggle");
+themeBtn.addEventListener("click", () => {
+  const html = document.documentElement;
+  const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  html.setAttribute("data-theme", next);
+  themeBtn.textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+});
+
+// ─── Section 1: Render 20 GPU Cores in SVG + Interactive Architecture Inspector
+(function initArch() {
+  const g = document.getElementById("coreGridSvg");
+  const ns = "http://www.w3.org/2000/svg";
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 10; c++) {
+      const idx = r * 10 + c;
+      const x = 38 + c * 56.5;
+      const y = 208 + r * 25;
+      const rect = document.createElementNS(ns, "rect");
+      rect.setAttribute("x", x);
+      rect.setAttribute("y", y);
+      rect.setAttribute("width", 50);
+      rect.setAttribute("height", 20);
+      rect.setAttribute("rx", 4);
+      rect.setAttribute("fill", "#0d333b");
+      rect.setAttribute("stroke", "#2dd4bf");
+      rect.setAttribute("stroke-opacity", "0.65");
+      rect.setAttribute("stroke-width", "1");
+      g.appendChild(rect);
+
+      const txt = document.createElementNS(ns, "text");
+      txt.setAttribute("x", x + 25);
+      txt.setAttribute("y", y + 13.5);
+      txt.setAttribute("text-anchor", "middle");
+      txt.setAttribute("fill", "#ccfbf1");
+      txt.setAttribute("font-size", "9");
+      txt.setAttribute("font-family", "ui-monospace, Menlo, monospace");
+      txt.textContent = `C${idx}+NAX`;
+      g.appendChild(txt);
+    }
+  }
+
+  const info = {
+    python: {
+      badge: "Layer 0 • Host Control",
+      title: "Python Model & oMLX Patches",
+      body: "Model code builds a symbolic compute graph without waiting on the GPU. For each MoE block, oMLX inspects shapes and routes M=1/row-exact decode to qwen35_moe_routed_decode.py or M=5..16 verify to qwen35_moe_dedup_nax.py.",
+      bullets: [
+        "Zero tensor copies or CPU array indexing inside the hot path.",
+        "Plans (weights, scales, biases, strides) are cached once per module via cached_per_module().",
+        "All 5 launches of the NAX MoE kernel are queued back-to-back before returning."
+      ],
+      file: "omlx/patches/qwen35_moe_dedup_nax.py (L713–776)"
+    },
+    mlx: {
+      badge: "C++ Runtime • Scheduling",
+      title: "MLX Lazy Graph & Metal Command Buffers",
+      body: "On evaluation boundaries, MLX walks the graph and encodes Metal Compute Command Encoders into Command Buffers submitted to the Metal queue.",
+      bullets: [
+        "First encounter of an mx.fast.metal_kernel template triggers macOS's built-in Metal JIT compiler (cached thereafter).",
+        "MLX commits a command buffer once bound inputs exceed ~50 MB (~10–20 µs CPU overhead + GPU bubble per commit).",
+        "Because stacked experts are hundreds of MB, oMLX's decode kernels bind a 1-expert view at offset 0 and index experts via pointer offsets to avoid extra commits."
+      ],
+      file: "omlx/patches/qwen35_moe_routed_decode.py (L69–76)"
+    },
+    cores: {
+      badge: "Silicon • 20 Compute Cores",
+      title: "Apple M5 Pro GPU Cores (applegpu_g17s)",
+      body: "20 GPU cores execute threadgroups in parallel. Each core contains traditional scalar/vector SIMD ALUs PLUS a dedicated Metal 4 Neural Accelerator (NAX) matrix engine.",
+      bullets: [
+        "Simdgroups of 32 lockstep lanes run mpp::tensor_ops::matmul2d cooperatively on NAX.",
+        "Each core has its own register file, Threadgroup SRAM (used for tg_mask & split-K reduction), and L1 cache.",
+        "Our gate_up kernel launches (32 × u_count) threadgroups of 4 simdgroups each — saturating all 20 cores cleanly."
+      ],
+      file: "omlx/custom_kernels/nax_tiles.py (L419–474)"
+    },
+    cache: {
+      badge: "On-Chip Memory Fabric",
+      title: "GPU L2 Cache & System Level Cache (SLC)",
+      body: "Shared caches sit between the 20 cores and DRAM. They absorb activation vectors x, intermediate H [M, 9, 512], and routing tables — preventing repeated DRAM reads.",
+      bullets: [
+        "Small tensors like u_expert, u_rows, sh_gate, and H (~9 × 512 × 2B = 9 KB/token) stay hot inside L2/SLC.",
+        "Large weights (2.57–5.41 GB across 40 layers) far exceed cache capacity and MUST stream fresh from DRAM every token/verify cycle."
+      ],
+      file: "docs/kernel-roadmap.md (L18–35)"
+    },
+    dram: {
+      badge: "Physical Speed Limit",
+      title: "48 GB Unified LPDDR5X DRAM (~307 GB/s)",
+      body: "CPU and GPU share one physical memory pool — zero PCIe transfers. During decode and small-M verify, streaming quantized weights across this 307 GB/s bus sets the hard speed limit.",
+      bullets: [
+        "Minimum DRAM read for Qwen4-35B-A3B at M=8 is 5.41 GB → absolute physical floor = 17.6 ms.",
+        "Every redundant weight read (like reading the 130 MB shared expert 8× instead of 1×) directly adds milliseconds.",
+        "Our NAX MoE kernel sustains ~240 GB/s end-to-end (~78% of theoretical bus peak)."
+      ],
+      file: "docs/kernel-roadmap.md (L27–35)"
+    }
+  };
+
+  const panel = document.getElementById("archInspector");
+  function selectNode(key) {
+    document.querySelectorAll(".arch-node").forEach(el => {
+      el.classList.toggle("active", el.dataset.node === key);
+    });
+    const d = info[key];
+    panel.innerHTML = `
+      <span class="pill pill-blue">${d.badge}</span>
+      <h3>${d.title}</h3>
+      <p style="margin:0; font-size:0.91rem; color:var(--text-muted);">${d.body}</p>
+      <ul>${d.bullets.map(b => `<li>${b}</li>`).join("")}</ul>
+      <div class="file-tag">Source: ${d.file}</div>
+    `;
+  }
+  document.querySelectorAll(".arch-node").forEach(el => {
+    el.addEventListener("click", () => selectNode(el.dataset.node));
+  });
+  selectNode("python");
+})();
+
+// ─── Section 3: Interactive 32-Lane BaseNAXFrag 16x16 Visualizer ─────────────
+(function initNaxGrid() {
+  const grid = document.getElementById("fragGrid");
+  const slider = document.getElementById("laneSlider");
+  const laneNum = document.getElementById("laneNum");
+  const readout = document.getElementById("laneReadout");
+  const btnAll = document.getElementById("btnAllLanes");
+  const btnNext = document.getElementById("btnNextLane");
+
+  // Compute exact ownership from nax_tiles.py L124-130
+  const owner = Array.from({ length: 16 }, () => Array(16).fill(0));
+  const laneMeta = [];
+  for (let lane = 0; lane < 32; lane++) {
+    const qid = lane >> 2;
+    const fm = (qid & 4) | ((lane >> 1) & 3);
+    const fn = ((qid & 2) | (lane & 1)) * 4;
+    laneMeta[lane] = { lane, qid, fm, fn, q4: fn >> 2 };
+    for (let i = 0; i < 2; i++) {
+      for (let c = 0; c < 4; c++) {
+        owner[fm + 8 * i][fn + c] = lane;
+      }
+    }
+  }
+
+  function laneColor(lane) {
+    const hue = (lane * 137.5) % 360;
+    return `hsl(${hue.toFixed(0)}, 68%, 48%)`;
+  }
+
+  // Build header row
+  const corner = document.createElement("div");
+  corner.className = "frag-hdr";
+  corner.textContent = "r\\c";
+  grid.appendChild(corner);
+  for (let c = 0; c < 16; c++) {
+    const h = document.createElement("div");
+    h.className = "frag-hdr";
+    h.textContent = c;
+    grid.appendChild(h);
+  }
+
+  const cells = [];
+  for (let r = 0; r < 16; r++) {
+    const rh = document.createElement("div");
+    rh.className = "frag-hdr";
+    rh.textContent = r;
+    grid.appendChild(rh);
+    for (let c = 0; c < 16; c++) {
+      const l = owner[r][c];
+      const cell = document.createElement("div");
+      cell.className = "frag-cell";
+      cell.style.background = laneColor(l);
+      cell.style.color = "#081018";
+      cell.textContent = l;
+      cell.title = `Row ${r}, Col ${c} → Lane ${l}`;
+      cell.dataset.lane = l;
+      cell.addEventListener("mouseenter", () => renderLane(l, false));
+      cell.addEventListener("click", () => renderLane(l, false));
+      grid.appendChild(cell);
+      cells.push(cell);
+    }
+  }
+
+  let showAll = false;
+  let currentLane = 0;
+
+  function renderLane(lane, allMode) {
+    showAll = allMode;
+    currentLane = lane;
+    slider.value = lane;
+    laneNum.textContent = allMode ? "ALL (0–31)" : lane;
+    btnAll.classList.toggle("active", allMode);
+
+    cells.forEach(cell => {
+      const cl = Number(cell.dataset.lane);
+      if (allMode) {
+        cell.classList.remove("dimmed", "active");
+      } else {
+        cell.classList.toggle("active", cl === lane);
+        cell.classList.toggle("dimmed", cl !== lane);
+      }
+    });
+
+    const m = laneMeta[lane];
+    readout.innerHTML = allMode
+      ? `Showing all <strong>32 lanes</strong> tiling the 16&times;16 fragment (256 elements).<br>Notice how every lane owns two 4-element horizontal strips separated by <code>kElemRowsJump = 8</code>.<br>Hover any cell to isolate its lane.`
+      : `<div><span style="color:var(--text-dim);">simd_lane_id =</span> <strong style="color:var(--teal);">${m.lane}</strong> &nbsp;|&nbsp; <span style="color:var(--text-dim);">qid (lane&gt;&gt;2) =</span> <strong>${m.qid}</strong></div>
+         <div><span style="color:var(--text-dim);">fm (base row) =</span> <strong style="color:var(--amber);">${m.fm}</strong> &rarr; owns rows <strong>${m.fm}</strong> and <strong>${m.fm + 8}</strong></div>
+         <div><span style="color:var(--text-dim);">fn (base col) =</span> <strong style="color:var(--accent);">${m.fn}</strong> &rarr; owns cols <strong>${m.fn}..${m.fn + 3}</strong></div>
+         <div><span style="color:var(--text-dim);">q4 (fn &gt;&gt; 2) =</span> <strong>${m.q4}</strong> &rarr; selects 16-elem K-quad <strong>${m.q4 * 16}..${m.q4 * 16 + 15}</strong></div>
+         <div style="margin-top:4px; color:var(--text-muted); font-family:var(--sans); font-size:0.83rem;">In <code>gate_up_v2</code>, <code>vec&lt;T,4&gt;</code> loads grab 4 contiguous K-elements for row <code>${m.fm}</code> and row <code>${m.fm + 8}</code> straight into <code>A[0..3]</code> and <code>A[4..7]</code>!</div>`;
+  }
+
+  slider.addEventListener("input", e => renderLane(Number(e.target.value), false));
+  btnAll.addEventListener("click", () => renderLane(currentLane, !showAll));
+  btnNext.addEventListener("click", () => renderLane((currentLane + 1) % 32, false));
+  renderLane(0, false);
+})();
+
+// ─── Section 4: Interactive Roofline SVG + Traffic Bars ──────────────────────
+(function initRoofline() {
+  const svg = document.getElementById("rooflineSvg");
+  const mSlider = document.getElementById("mSlider");
+  const mValLabel = document.getElementById("mValLabel");
+
+  // Log-log mapping: AI in [1, 4096], Perf in [0.5, 128] TFLOP/s
+  const W = 560, H = 320;
+  const pad = { l: 58, r: 22, t: 24, b: 44 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+
+  const logX = ai => pad.l + (Math.log2(ai) / Math.log2(4096)) * pw;
+  const logY = tf => pad.t + ph - ((Math.log2(tf) - Math.log2(0.5)) / (Math.log2(128) - Math.log2(0.5))) * ph;
+
+  // Approximate M5 Pro ceilings for conceptual clarity:
+  // Peak BW = 307 GB/s = 0.307 TB/s -> Perf(TFLOP/s) = 0.307 * AI
+  // Achieved NAX MoE BW = 240 GB/s = 0.240 TB/s
+  // Scalar ALU ceiling ~ 14 TFLOP/s, NAX BF16 Tensor ceiling ~ 55 TFLOP/s
+  const BW_PEAK = 0.307;
+  const BW_ACH = 0.240;
+  const CEIL_ALU = 14;
+  const CEIL_NAX = 55;
+
+  function uniqueExpertsEst(M) {
+    // Expected unique experts from 256 with top_k=8 (with ~50% adjacent-token overlap matching kernel-roadmap.md)
+    const table = { 1: 8, 2: 15, 3: 21, 4: 27, 5: 33, 6: 38, 7: 43, 8: 48, 9: 53, 10: 57, 11: 62, 12: 66, 13: 70, 14: 74, 15: 78, 16: 82 };
+    if (M > 16) return 256;
+    return table[M] || 48;
+  }
+
+  function renderRoofline(M) {
+    const ai = (2 * M) / 0.5625;
+    const clampedAI = Math.min(4096, Math.max(1, ai));
+    const perfPeak = Math.min(CEIL_NAX, BW_PEAK * clampedAI);
+    const perfAch = Math.min(CEIL_NAX, BW_ACH * clampedAI);
+
+    const ridgeNAX = CEIL_NAX / BW_PEAK;
+    const ridgeALU = CEIL_ALU / BW_PEAK;
+
+    let html = "";
+    // Grid lines
+    [1, 4, 16, 64, 256, 1024, 4096].forEach(xVal => {
+      const x = logX(xVal);
+      html += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${pad.t + ph}" stroke="#253147" stroke-dasharray="3,4" />`;
+      html += `<text x="${x}" y="${H - 22}" text-anchor="middle" fill="#6f809b" font-size="10" font-family="ui-monospace,Menlo,monospace">${xVal}</text>`;
+    });
+    [1, 2, 4, 8, 16, 32, 64].forEach(yVal => {
+      const y = logY(yVal);
+      html += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#253147" stroke-dasharray="3,4" />`;
+      html += `<text x="${pad.l - 8}" y="${y + 3.5}" text-anchor="end" fill="#6f809b" font-size="10" font-family="ui-monospace,Menlo,monospace">${yVal}</text>`;
+    });
+
+    // Shaded BW-bound zone
+    const xRidge = logX(ridgeNAX);
+    html += `<rect x="${pad.l}" y="${pad.t}" width="${xRidge - pad.l}" height="${ph}" fill="#fb7185" fill-opacity="0.06" />`;
+    html += `<rect x="${xRidge}" y="${pad.t}" width="${W - pad.r - xRidge}" height="${ph}" fill="#34d399" fill-opacity="0.06" />`;
+    html += `<text x="${pad.l + 10}" y="${pad.t + 16}" fill="#fb7185" font-size="10.5" font-weight="700">MEMORY-BANDWIDTH BOUND (307 GB/s)</text>`;
+    html += `<text x="${W - pad.r - 8}" y="${pad.t + 16}" text-anchor="end" fill="#34d399" font-size="10.5" font-weight="700">COMPUTE BOUND</text>`;
+
+    // Scalar ALU roof (dashed)
+    const xStart = logX(0.5 / BW_PEAK);
+    const xRidgeAlu = logX(ridgeALU);
+    html += `<polyline points="${logX(1.65)},${logY(1.65 * BW_PEAK)} ${xRidgeAlu},${logY(CEIL_ALU)} ${W - pad.r},${logY(CEIL_ALU)}" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="5,4" />`;
+    html += `<text x="${W - pad.r - 6}" y="${logY(CEIL_ALU) - 6}" text-anchor="end" fill="#fbbf24" font-size="9.5">Scalar SIMD ALU ceiling</text>`;
+
+    // Achieved 240 GB/s slope
+    html += `<line x1="${logX(2.1)}" y1="${logY(2.1 * BW_ACH)}" x2="${logX(CEIL_NAX / BW_ACH)}" y2="${logY(CEIL_NAX)}" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="4,4" />`;
+    html += `<text x="${logX(18)}" y="${logY(18 * BW_ACH) + 15}" fill="#2dd4bf" font-size="9.5" font-weight="600">Achieved NAX MoE (~240 GB/s)</text>`;
+
+    // Peak M5 Pro NAX roof
+    html += `<polyline points="${logX(1.65)},${logY(1.65 * BW_PEAK)} ${xRidge},${logY(CEIL_NAX)} ${W - pad.r},${logY(CEIL_NAX)}" fill="none" stroke="#60a5fa" stroke-width="2.6" />`;
+    html += `<text x="${W - pad.r - 6}" y="${logY(CEIL_NAX) - 6}" text-anchor="end" fill="#60a5fa" font-size="10" font-weight="700">M5 Pro NAX Tensor Ceiling</text>`;
+
+    // Reference dots M=1, M=8, M=512
+    [
+      { m: 1, label: "M=1" },
+      { m: 8, label: "M=8" },
+      { m: 512, label: "M=512" }
+    ].forEach(pt => {
+      const pai = Math.min(4096, (2 * pt.m) / 0.5625);
+      const px = logX(pai);
+      const py = logY(Math.min(CEIL_NAX, BW_PEAK * pai));
+      html += `<circle cx="${px}" cy="${py}" r="3.5" fill="#9aa9c1" />`;
+      html += `<text x="${px}" y="${py - 9}" text-anchor="middle" fill="#9aa9c1" font-size="9.5" font-family="ui-monospace,Menlo,monospace">${pt.label}</text>`;
+    });
+
+    // Active dot
+    const ax = logX(clampedAI);
+    const ay = logY(perfPeak);
+    html += `<line x1="${ax}" y1="${pad.t}" x2="${ax}" y2="${pad.t + ph}" stroke="#e6edf7" stroke-opacity="0.35" stroke-dasharray="2,3" />`;
+    html += `<circle cx="${ax}" cy="${ay}" r="8" fill="#60a5fa" fill-opacity="0.28" />`;
+    html += `<circle cx="${ax}" cy="${ay}" r="4.8" fill="#60a5fa" stroke="#ffffff" stroke-width="1.6" />`;
+
+    // Axes labels
+    html += `<text x="${pad.l + pw / 2}" y="${H - 4}" text-anchor="middle" fill="#9aa9c1" font-size="11">Arithmetic Intensity (FLOPs / Byte, 4-bit g64 weights, log scale)</text>`;
+    html += `<text x="15" y="${pad.t + ph / 2}" text-anchor="middle" fill="#9aa9c1" font-size="11" transform="rotate(-90 15 ${pad.t + ph / 2})">Attainable TFLOP/s (log)</text>`;
+    svg.innerHTML = html;
+
+    // Update KPI cards
+    const uniq = uniqueExpertsEst(M);
+    const denseGB = 2.01;
+    const moeGB = +(uniq * 1.77 * 40 / 1000).toFixed(2);
+    const totalGB = +(denseGB + moeGB).toFixed(2);
+    const floor307 = (totalGB / 0.307).toFixed(1);
+    const floor260 = (totalGB / 0.260).toFixed(1);
+
+    mValLabel.textContent = `M = ${M}`;
+    document.getElementById("kpiAI").textContent = `${ai.toFixed(1)} F/B`;
+    const isComp = ai >= ridgeNAX;
+    const regEl = document.getElementById("kpiRegime");
+    regEl.textContent = isComp ? "Compute Bound" : "DRAM BW Bound";
+    regEl.style.color = isComp ? "var(--green)" : "var(--rose)";
+    document.getElementById("kpiUnique").textContent = M > 16 ? "256 / 256 (all)" : `~${uniq} / 256`;
+    document.getElementById("kpiBytes").textContent = `${totalGB.toFixed(2)} GB`;
+    document.getElementById("kpiFloor307").textContent = `${floor307} ms`;
+    document.getElementById("kpiFloor260").textContent = `${floor260} ms`;
+
+    const explain = document.getElementById("kpiExplain");
+    if (M === 1) {
+      explain.innerHTML = `At <strong>M=1</strong>, every byte of weight does only ~3.6 FLOPs. Scalar <code>qmv_fast</code> (<code>qwen35_moe_routed_decode.py</code>) already approaches memory bandwidth cleanly with zero padding waste.`;
+    } else if (M <= 16) {
+      explain.innerHTML = `At <strong>M=${M}</strong>, we are <em>still memory-bandwidth bound</em>—so deduplicating experts and running the shared expert once is huge. NAX <code>16&times;32&times;16</code> eliminates scalar ALU/dequant overhead across all rows hitting each expert.`;
+    } else {
+      explain.innerHTML = `At <strong>M=${M} (Prefill)</strong>, arithmetic intensity (~${ai.toFixed(0)} FLOPs/B) crosses the ridge point into the <strong>compute-bound</strong> regime where M5's per-core NAX tensor TFLOPs shine.`;
+    }
+  }
+
+  mSlider.addEventListener("input", e => {
+    const m = Number(e.target.value);
+    document.querySelectorAll(".preset-m").forEach(b => b.classList.toggle("active", Number(b.dataset.m) === m));
+    renderRoofline(m);
+  });
+  document.querySelectorAll(".preset-m").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const m = Number(btn.dataset.m);
+      if (m <= 16) mSlider.value = m;
+      document.querySelectorAll(".preset-m").forEach(b => b.classList.toggle("active", b === btn));
+      renderRoofline(m);
+    });
+  });
+  renderRoofline(8);
+
+  // Stacked weight traffic bars
+  const rows = [
+    { label: "M = 1", dense: 2.01, moe: 0.57, total: 2.57 },
+    { label: "M = 3", dense: 2.01, moe: 1.49, total: 3.49 },
+    { label: "M = 6", dense: 2.01, moe: 2.69, total: 4.70 },
+    { label: "M = 8", dense: 2.01, moe: 3.40, total: 5.41 }
+  ];
+  const tb = document.getElementById("trafficBars");
+  const maxGB = 5.6;
+  tb.innerHTML = rows.map(r => {
+    const dw = (r.dense / maxGB) * 100;
+    const mw = (r.moe / maxGB) * 100;
+    return `
+      <div style="display:grid; grid-template-columns:56px 1fr 78px; gap:10px; align-items:center; font-size:0.82rem;">
+        <code style="text-align:center;">${r.label}</code>
+        <div style="display:flex; height:22px; background:var(--bg-code); border:1px solid var(--border); border-radius:7px; overflow:hidden;">
+          <div style="width:${dw.toFixed(1)}%; background:#60a5fa; color:#071120; font-weight:700; font-size:0.72rem; display:flex; align-items:center; justify-content:center;" title="Dense Fixed: ${r.dense} GB">Dense ${r.dense}G</div>
+          <div style="width:${mw.toFixed(1)}%; background:#2dd4bf; color:#061717; font-weight:700; font-size:0.72rem; display:flex; align-items:center; justify-content:center;" title="MoE Experts: ${r.moe} GB">${r.moe >= 1.2 ? `MoE ${r.moe}G` : `${r.moe}G`}</div>
+        </div>
+        <strong style="font-family:var(--mono); text-align:right;">${r.total.toFixed(2)} GB</strong>
+      </div>`;
+  }).join("");
+})();
+
+// ─── Section 5: 5-Launch Stepper + GPU Compaction Simulator ──────────────────
+(function initStepper() {
+  const steps = [
+    {
+      badge: "Launch 1 of 5 • qwen35_moe_dedup_nax.py L732",
+      title: "Router GEMV: logits = gate(x)",
+      grid: "1 simdgroup per expert (qwen35_moe_router.router_gemv)",
+      io: "x [M, 2048] (BF16) → logits [M, 256] (BF16)",
+      desc: "Projects all M token hidden states against the 256-expert router weight matrix in one lightweight launch, producing raw router logits for every (row, expert) pair.",
+      points: [
+        "Reuses oMLX's tuned router_gemv kernel instead of MLX's generic matmul.",
+        "Outputs stay in GPU cache (M × 256 × 2 B = only 4 KB at M=8!) ready for Launch 2."
+      ],
+      code: `<span class="cm">// Python dispatch (L730-732)</span>
+x2 = x.reshape(rows, K)            <span class="cm">// [M, 2048]</span>
+logits = rtr(x2)                   <span class="cm">// [M, 256] BF16</span>`
+    },
+    {
+      badge: "Launch 2 of 5 • omlx_moe_topk_compact_shgate (L50–152)",
+      title: "Zero-Sync GPU Compaction + Piggybacked Shared Gate",
+      grid: "grid=(256, 1, 1), threadgroup=(256, 1, 1) — JUST 1 Threadgroup!",
+      io: "logits, x, g_w → u_expert, u_rows, u_slots, u_scores, u_row_cnt, u_count[0], sh_gate[M]",
+      desc: "All 256 threads (8 simdgroups × 32 lanes) collaborate in Threadgroup SRAM to compute top-8 routing, deduplicate experts across all M rows, AND compute the 8-bit shared_expert_gate + sigmoid for free!",
+      points: [
+        "Phase A (L64–92): Each simdgroup processes rows m=sg, sg+8...; lane 0 sets bit (1 << m) into tg_mask[e] via atomic_fetch_or.",
+        "Piggybacked (L94–115): Same loop's 32 lanes each dot 1 of the 32 8-bit g64 groups of shared_expert_gate → simd_sum → sigmoid(sh_gate[m]). Saves a whole launch!",
+        "Phase B (L120–151): 1 thread per expert (tid 0..255) runs simd_prefix_exclusive_sum(active) + ctz(rem) to pack dense u_expert[0..u_count-1] with ZERO CPU sync."
+      ],
+      code: `<span class="cm">// Compact active experts across 256 threads (L120-148)</span>
+<span class="kw">const</span> uint mask   = atomic_load_explicit(&amp;tg_mask[tid], relaxed);
+<span class="kw">const</span> uint active = (mask != <span class="num">0u</span>) ? <span class="num">1u</span> : <span class="num">0u</span>;
+<span class="kw">const</span> uint sg_off = <span class="fn">simd_prefix_exclusive_sum</span>(active);
+<span class="kw">const</span> uint u      = base + sg_off;
+<span class="kw">if</span> (active) {
+    u_expert[u] = tid;
+    <span class="kw">while</span> (rem != <span class="num">0u</span>) {
+        <span class="kw">const</span> uint m = <span class="fn">ctz</span>(rem); rem &amp;= (rem - <span class="num">1u</span>);
+        u_rows[u * M + c] = uint8_t(m);
+        <span class="cm">/* pack u_slots, u_scores, u_row_cnt... */</span>
+    }
+}`
+    },
+    {
+      badge: "Launch 3 of 5 • omlx_moe_dedup_nax_gate_up_v2 (L154–353)",
+      title: "Fused NAX 16×32×16 Gate+Up + In-Register SwiGLU",
+      grid: "grid=(128, 32, max_u+1), threadgroup=(128, 1, 1) [S=4 simdgroups split K]",
+      io: "x [M,2048], 4-bit routed + 8-bit shared weights → H [M, 9, 512]",
+      desc: "Runs the 8-bit g128 shared expert on z=0 (all M rows once!) and each unique 4-bit g64 routed expert on z=1..u_count (only its hitting rows, once!). Computes gate & up together in one NAX op, then fuses SwiGLU in registers.",
+      points: [
+        "Static grid.z = max_u + 1; excess slices hit early-exit (u >= u_count[0]) on L162 — zero CPU sync!",
+        "Clever 16×32×16 trick: B[0] holds 16 rows of gate_proj, B[1] holds 16 rows of up_proj. ONE Frag::mma computes both from the same activation fragment A!",
+        "S=4 simdgroups split K=2048 (32 groups of 64) strided, reduce via TG SRAM red[], then sg==0 computes (g * sigmoid(g)) * u in registers before storing to H[m_row, slot, n]."
+      ],
+      code: `<span class="cm">// 4-bit dequantize into B[0]=gate, B[1]=up + single NAX op (L290-304)</span>
+<span class="kw">for</span> (<span class="kw">int</span> f = <span class="num">0</span>; f &lt; <span class="num">2</span>; ++f)
+  <span class="kw">for</span> (<span class="kw">int</span> c = <span class="num">0</span>; c &lt; <span class="num">4</span>; ++c) {
+    <span class="kw">float</span> q = <span class="kw">float</span>((half_w &gt;&gt; (<span class="num">4</span> * c)) &amp; <span class="num">0xFu</span>);
+    B[f][<span class="num">4</span>*i + c] = static_cast&lt;T&gt;(<span class="fn">fma</span>(s[f][i], q, b[f][i]));
+  }
+Frag::<span class="fn">mma</span>(acc[<span class="num">0</span>], acc[<span class="num">1</span>], A, false_type{}, B[<span class="num">0</span>], B[<span class="num">1</span>], true_type{});
+
+<span class="cm">// In-register SwiGLU epilogue (L345-348) — zero DRAM round-trip!</span>
+T t_val = g_val * <span class="fn">omlx_mlx_sigmoid</span>&lt;T&gt;(g_val);
+hp[c]   = t_val * u_val;`
+    },
+    {
+      badge: "Launch 4 of 5 • omlx_moe_dedup_nax_down_v2 (L355–556)",
+      title: "Fused NAX 16×32×16 Down Proj + Routing/Gate Multiply",
+      grid: "grid=(128, 64, max_u+1), threadgroup=(128, 1, 1) [32 output cols/TG]",
+      io: "H [M, 9, 512], 4-bit routed + 8-bit shared down_proj → Y_parts [M, 9, 2048]",
+      desc: "Projects each unique expert's intermediate activations back up to hidden=2048 using NAX, folding the router weight (u_scores) or shared gate (sh_gate) directly into the register epilogue.",
+      points: [
+        "Here B[0] and B[1] hold two consecutive 16-row output chunks (n0..n0+15 and n0+16..n0+31), producing 32 hidden dims per threadgroup (2048 / 32 = 64 y-blocks).",
+        "S=4 simdgroups split NI=512 (8 groups of 64), reduce via threadgroup SRAM.",
+        "sg==0 multiplies by sh_gate[m_row] (if z==0) or u_scores[u, ri] (if routed) before writing Y_parts[m_row, slot, n]."
+      ],
+      code: `<span class="cm">// In-register score/shared-gate scaling (L544-550)</span>
+<span class="kw">const float</span> mult = is_shared
+    ? <span class="kw">float</span>(sh_gate[m_row])
+    : <span class="kw">float</span>(u_scores[u * M + ri]);
+<span class="kw">for</span> (<span class="kw">int</span> f = <span class="num">0</span>; f &lt; <span class="num">2</span>; ++f)
+  <span class="kw">for</span> (<span class="kw">int</span> c = <span class="num">0</span>; c &lt; <span class="num">4</span>; ++c)
+    yp[<span class="num">16</span>*f + c] = static_cast&lt;T&gt;(<span class="kw">float</span>(T(acc[f][<span class="num">4</span>*i + c])) * mult);`
+    },
+    {
+      badge: "Launch 5 of 5 • omlx_moe_combine_v2 (L558–573)",
+      title: "Vec4-Coalesced 9-Slot Reduction Combine",
+      grid: "grid=(512, M, 1), threadgroup=(256, 1, 1)",
+      io: "Y_parts [M, 9, 2048] → Y [M, 2048] (BF16)",
+      desc: "Final ultra-fast memory-coalesced reduction summing the 8 routed expert outputs + 1 gated shared expert output in FP32 and writing out the final MoE block output.",
+      points: [
+        "Each thread processes 4 contiguous BF16 elements (vec<T, 4> = 8 bytes) for one token row m.",
+        "Fully unrolled loop across TOPK + 1 = 9 slots accumulates into FP32 float4 for precision, then casts back to BF16.",
+        "Y_parts stays hot in L2/SLC right after Launch 4, making Launch 5 practically instantaneous."
+      ],
+      code: `<span class="cm">// Coalesced vec4 combine (L564-572)</span>
+float4 acc = float4(<span class="num">0.0f</span>);
+<span class="kw">#pragma clang loop unroll(full)</span>
+<span class="kw">for</span> (<span class="kw">int</span> s = <span class="num">0</span>; s &lt; TOPK + <span class="num">1</span>; ++s) {
+    <span class="kw">const</span> vec&lt;T, <span class="num">4</span>&gt; v = *(const device vec&lt;T, <span class="num">4</span>&gt;*)(Y_parts + base + s * N);
+    acc += float4(v[<span class="num">0</span>], v[<span class="num">1</span>], v[<span class="num">2</span>], v[<span class="num">3</span>]);
+}
+*(device vec&lt;T, <span class="num">4</span>&gt;*)(Y + m * N + h4 * <span class="num">4u</span>) = vec&lt;T, <span class="num">4</span>&gt;(acc);`
+    }
+  ];
+
+  const detail = document.getElementById("stepDetail");
+  const tabs = document.querySelectorAll(".step-tab");
+
+  function renderStep(idx) {
+    tabs.forEach((t, i) => t.classList.toggle("active", i === idx));
+    const s = steps[idx];
+    detail.innerHTML = `
+      <div>
+        <span class="pill pill-teal">${s.badge}</span>
+        <h3 style="margin:8px 0 8px;">${s.title}</h3>
+        <p style="margin:0 0 12px; color:var(--text-muted); font-size:0.92rem;">${s.desc}</p>
+        <div style="background:var(--bg-code); border:1px solid var(--border); border-radius:9px; padding:10px 12px; font-size:0.82rem; font-family:var(--mono); margin-bottom:12px;">
+          <div><span style="color:var(--text-dim);">Grid:</span> ${s.grid}</div>
+          <div style="margin-top:4px;"><span style="color:var(--text-dim);">Flow:</span> <span style="color:var(--teal);">${s.io}</span></div>
+        </div>
+        <ul style="margin:0; padding-left:18px; color:var(--text-muted); font-size:0.89rem;">
+          ${s.points.map(p => `<li style="margin-bottom:6px;">${p}</li>`).join("")}
+        </ul>
+      </div>
+      <div>
+        <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-dim);">Real Kernel Excerpt</div>
+        <pre>${s.code}</pre>
+      </div>
+    `;
+  }
+  tabs.forEach(t => t.addEventListener("click", () => renderStep(Number(t.dataset.step))));
+  renderStep(2); // Start on the star of the show: Launch 3 NAX Gate+Up!
+
+  // Compaction Simulator (M=8, top_k=8 -> max_u=64, grid.z=65)
+  const cGrid = document.getElementById("compactionGrid");
+  const cStats = document.getElementById("compactionStats");
+  function simulateCompaction() {
+    // Model realistic token-to-token expert overlap (~35-55% repeat -> u_count ~ 34..50)
+    const M = 8, TOPK = 8, maxU = 64;
+    const hotPool = Array.from({ length: 24 }, () => Math.floor(Math.random() * 256));
+    const expertHits = new Map();
+    for (let m = 0; m < M; m++) {
+      const chosen = new Set();
+      while (chosen.size < TOPK) {
+        const e = Math.random() < 0.58
+          ? hotPool[Math.floor(Math.random() * hotPool.length)]
+          : Math.floor(Math.random() * 256);
+        chosen.add(e);
+      }
+      chosen.forEach(e => expertHits.set(e, (expertHits.get(e) || 0) + 1));
+    }
+    const entries = Array.from(expertHits.entries()).sort((a, b) => a[0] - b[0]);
+    const uCount = entries.length;
+    const savedRouted = (M * TOPK - uCount);
+    const savedMB = ((savedRouted * 1.77 + 7 * 3.24) * 40 / 1000).toFixed(2);
+
+    cStats.innerHTML = `M=8 &times; top_k=8 = <strong>64 pairs</strong> &rarr; compacted to <strong style="color:var(--teal);">u_count = ${uCount} unique experts</strong> (+1 shared at z=0) &bull; <span style="color:var(--text-dim);">${maxU - uCount} unused z-slices early-exit</span> &bull; <strong style="color:var(--green);">~${savedMB} GB DRAM traffic avoided across 40 layers!</strong>`;
+
+    let html = `<div class="z-slot z-shared" title="z=0: 8-bit g128 Shared Expert across ALL 8 rows (1 pass instead of 8!)">SH</div>`;
+    for (let z = 1; z <= maxU; z++) {
+      if (z <= uCount) {
+        const [eid, cnt] = entries[z - 1];
+        html += `<div class="z-slot z-active" style="opacity:${0.55 + Math.min(cnt, 4) * 0.11}" title="z=${z}: Expert #${eid} — hit by ${cnt} token row(s), weights loaded ONCE">${cnt}r</div>`;
+      } else {
+        html += `<div class="z-slot z-skip" title="z=${z}: u >= u_count (${uCount}) → instant early return on line 162">—</div>`;
+      }
+    }
+    cGrid.innerHTML = html;
+  }
+  document.getElementById("rerollCompaction").addEventListener("click", simulateCompaction);
+  simulateCompaction();
+})();
+</script>
+</body>
+</html>

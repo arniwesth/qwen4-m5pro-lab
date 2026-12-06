@@ -46,7 +46,7 @@ Real coding-agent (`omp`) & deterministic verify telemetry on `custom-m5pro@5dc1
 
 ## Custom Metal 4 / NAX Kernel Results
 
-See [`docs/kernel-roadmap.md`](docs/kernel-roadmap.md) for the full 40-layer cold-DRAM profile and kernel progression:
+See [`docs/kernel-roadmap.md`](docs/kernel-roadmap.md) for the full 40-layer cold-DRAM profile and kernel progression, and [`docs/m5pro-gpu-kernel-stack.html`](docs/m5pro-gpu-kernel-stack.html) for an interactive visual explainer of the M5 Pro Metal 4 / NAX GPU kernel stack (execution path, 32-lane `BaseNAXFrag` tile explorer, roofline plot, and 5-launch MoE compaction simulator):
 
 1. **Completed — Metal 4 NAX Expert-Deduplicated + Folded-Shared MoE Verify (`M = 5..16`)** ([`kernels/moe_dedup_nax_v2.py`](kernels/moe_dedup_nax_v2.py), integrated in `arniwesth/omlx@5dc12c0`):
    - **5 GPU launches/layer** (down from 14), **zero CPU–GPU sync**, **236–240 GB/s** end-to-end across all 40 independent layers (78% of 307 GB/s peak DRAM bandwidth including router, softmax, top-k, compaction, shared expert, and combine):
@@ -80,7 +80,8 @@ See [`docs/kernel-roadmap.md`](docs/kernel-roadmap.md) for the full 40-layer col
 │   └── qwen4-server              # Tuned llama.cpp launcher (256K unified KV + MTP/ngram profiles)
 ├── kernels/                      # Standalone Metal 4 / NAX microbenchmarks & prototypes
 └── docs/
-    └── kernel-roadmap.md         # Detailed roofline math & kernel optimization plan
+    ├── kernel-roadmap.md           # Detailed roofline math & kernel optimization plan
+    └── m5pro-gpu-kernel-stack.html # Interactive visual explainer of the M5 Pro Metal 4 / NAX kernel stack
 ```
 
 ---
