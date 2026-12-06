@@ -351,14 +351,14 @@
     </p>
     <div class="stats">
       <div class="stat hi">
-        <div class="stat-k">Wave 4 SSE Avg</div>
-        <div class="stat-v">127.8 tok/s</div>
-        <div class="stat-s">187.0 t/s <code>code-pure</code> &bull; 103.5 t/s @ 14K</div>
+        <div class="stat-k">Wave 4–5 SSE / Code Peak</div>
+        <div class="stat-v">127.8 / 196.5 t/s</div>
+        <div class="stat-s">124.4 t/s warm @ 14K &bull; 103.5 t/s cold</div>
       </div>
       <div class="stat hi">
-        <div class="stat-k">PAR-4 / 46K Agent</div>
-        <div class="stat-v">200.9 / 117.1 t/s</div>
-        <div class="stat-s">244.9 t/s stream-sum &bull; 25.58 ms/cyc @ 43K</div>
+        <div class="stat-k">Real 33K Agent / PAR-2 15K</div>
+        <div class="stat-v">125.6 / 161.9 t/s</div>
+        <div class="stat-s">74.1% acc (3.54 t/c) &bull; 200.9 t/s PAR-4</div>
       </div>
       <div class="stat">
         <div class="stat-k">14K–16K Prefill</div>
@@ -404,8 +404,9 @@
         <span class="pill pill-purple">Companion Fork</span>
         <h3>arniwesth/omlx (<code>custom-m5pro</code>)</h3>
         <p>
-          Live custom Metal 4 / NAX patches (PR #1–#5): Split-K NAX sparse QSA, NAX Split-K DFlash2 ring attention,
-          raw-logit nucleus+<code>min_p</code> verify, zero-copy GDN, NAX hyper-connections, and 5-launch NAX MoE dedup.
+          Live custom Metal 4 / NAX patches (PR #1–#6): Exact Block Verification + calibrated SparseDraftQ, Split-K NAX
+          sparse QSA, NAX Split-K DFlash2 ring attention, raw-logit nucleus+<code>min_p</code> verify, zero-copy GDN,
+          NAX hyper-connections, and 5-launch NAX MoE dedup.
         </p>
       </div>
       <span class="cta">Browse oMLX Patches &rarr;</span>
@@ -444,7 +445,7 @@
         <span class="prog-val">119.6 t/s</span>
       </div>
       <div class="prog-row">
-        <strong>Wave 4 Full NAX Stack (PR #5)</strong>
+        <strong>Wave 4–5 Full NAX + Block Verify (PR #5–#6)</strong>
         <div class="prog-track"><div class="prog-bar" style="width:100%; background:linear-gradient(90deg,#2dd4bf,#34d399);"></div></div>
         <span class="prog-val" style="color:var(--green);">127.8 t/s</span>
       </div>
