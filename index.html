@@ -374,32 +374,32 @@
 
 <main class="container">
   <header class="hero">
-    <div class="eyebrow">Wave 6 Live (PR #7) &bull; Front D Trees &bull; Apple M5 Pro 48 GB &bull; 20-Core Metal 4 NAX GPU &bull; ~307 GB/s</div>
+    <div class="eyebrow">Wave 7 Live (PR #8) &bull; 25.2 ms/cyc &bull; Apple M5 Pro 48 GB &bull; 20-Core Metal 4 NAX GPU &bull; ~307 GB/s</div>
     <h1>Qwen4-35B-A3B M5 Pro Lab</h1>
     <p>
       Interactive visualizations, Metal 4 / NAX GPU kernel research, and reproducible end-to-end benchmarks for running
       <strong>Qwen4-35B-A3B</strong> (30 GDN + 10 QSA layers, 256 routed experts, 262K context) via <strong>MLX + oMLX</strong>
-      on <code>custom-m5pro@8350a00</code> (Waves 1–6, PR #1–#7).
+      on <code>custom-m5pro@d9436ab</code> (Waves 1–7, PR #1–#8).
     </p>
     <div class="stats">
       <div class="stat hi">
-        <div class="stat-k">Wave 6 Real Agent (32K)</div>
-        <div class="stat-v">142.2 tok/s</div>
-        <div class="stat-s">139.2 t/s e2e &bull; 76.8% acc (3.85 t/c)</div>
+        <div class="stat-k">Wave 7 SSE Avg (Peak)</div>
+        <div class="stat-v">133.5 (140.3) t/s</div>
+        <div class="stat-s">+8.9% paired vs W6 &bull; 208.2 (243.9) code-pure</div>
       </div>
       <div class="stat hi">
-        <div class="stat-k">90.5K Context Marathon</div>
-        <div class="stat-v">122.6 tok/s avg</div>
-        <div class="stat-s">69K tok / 36 turns &bull; 120.9 t/s @ 89K</div>
+        <div class="stat-k">Real Agent / 14K Cycle</div>
+        <div class="stat-v">25.22 / 24.76 ms</div>
+        <div class="stat-s">130.9–142.2 t/s @ 32K &bull; 122.6 t/s to 90.5K</div>
       </div>
       <div class="stat hi">
-        <div class="stat-k">Wave 6 SSE Avg (3-rep)</div>
-        <div class="stat-v">133.6 tok/s</div>
-        <div class="stat-s">203.2 code-pure &bull; 153.3 think+code &bull; 110.2 @ 14K</div>
+        <div class="stat-k">Deterministic Greedy Gain</div>
+        <div class="stat-v">123.4 tok/s (+8.3%)</div>
+        <div class="stat-s">think+code &bull; exact SHA-256 parity</div>
       </div>
       <div class="stat">
         <div class="stat-k">Active GPU Memory</div>
-        <div class="stat-v">21.6–22.6 GB</div>
+        <div class="stat-v">22.2–22.6 GB</div>
         <div class="stat-s">262K ctx + SSD PLE &bull; 0.000 GB leak</div>
       </div>
     </div>
@@ -436,9 +436,9 @@
         <span class="pill pill-purple">Companion Fork</span>
         <h3>arniwesth/omlx (<code>custom-m5pro</code>)</h3>
         <p>
-          Live custom Metal 4 / NAX patches (PR #1–#7): Front D free-branching DFlash2 trees &amp; Lean 4-verified lossless
-          <code>TreeBlockVerify</code>, Exact Block Verification + calibrated SparseDraftQ, Split-K NAX sparse QSA, NAX
-          Split-K DFlash2 ring attention, raw-logit nucleus+<code>min_p</code> verify, zero-copy GDN, and 5-launch NAX MoE dedup.
+          Live custom Metal 4 / NAX patches (PR #1–#8): O(1) QSA tree rollback, vectorized SSD-PLE &amp; draft-only Q4
+          shadow <code>lm_head</code>, Front D trees &amp; Lean 4-verified lossless <code>TreeBlockVerify</code>, Exact
+          Block Verification, Split-K NAX sparse QSA &amp; DFlash2 ring attention, zero-copy GDN, and 5-launch NAX MoE dedup.
         </p>
       </div>
       <span class="cta">Browse oMLX Patches &rarr;</span>
@@ -453,86 +453,87 @@
     <div class="prog-list">
       <div class="prog-row">
         <span><code>mlx-lm</code> Server V2</span>
-        <div class="prog-track"><div class="prog-bar" style="width:38.5%; background:#64748b;"></div></div>
+        <div class="prog-track"><div class="prog-bar" style="width:36.7%; background:#64748b;"></div></div>
         <span class="prog-val">51.5 t/s</span>
       </div>
       <div class="prog-row">
         <span>Baseline <code>llama.cpp</code> (UD-Q4_K_XL)</span>
-        <div class="prog-track"><div class="prog-bar" style="width:41.8%; background:#64748b;"></div></div>
+        <div class="prog-track"><div class="prog-bar" style="width:39.8%; background:#64748b;"></div></div>
         <span class="prog-val">55.8 t/s</span>
       </div>
       <div class="prog-row">
         <span>Tuned <code>llama.cpp</code> (ngram + MTP)</span>
-        <div class="prog-track"><div class="prog-bar" style="width:54.2%; background:#60a5fa;"></div></div>
+        <div class="prog-track"><div class="prog-bar" style="width:51.6%; background:#60a5fa;"></div></div>
         <span class="prog-val">72.4 t/s</span>
       </div>
       <div class="prog-row">
         <span>Stock <code>oMLX 0.8.5</code> (oQ4e-mtp)</span>
-        <div class="prog-track"><div class="prog-bar" style="width:71.2%; background:#818cf8;"></div></div>
+        <div class="prog-track"><div class="prog-bar" style="width:67.8%; background:#818cf8;"></div></div>
         <span class="prog-val">95.1 t/s</span>
       </div>
       <div class="prog-row">
         <span>Wave 1–3 NAX Stack (PR #1–#4)</span>
-        <div class="prog-track"><div class="prog-bar" style="width:89.5%; background:#2dd4bf;"></div></div>
+        <div class="prog-track"><div class="prog-bar" style="width:85.2%; background:#2dd4bf;"></div></div>
         <span class="prog-val">119.6 t/s</span>
       </div>
       <div class="prog-row">
-        <span>Wave 4–5 Split-K NAX + Block Verify (PR #5–#6)</span>
-        <div class="prog-track"><div class="prog-bar" style="width:95.7%; background:#38bdf8;"></div></div>
-        <span class="prog-val">127.8 t/s</span>
+        <span>Wave 4–6 Split-K + Block Verify + Front D (PR #5–#7)</span>
+        <div class="prog-track"><div class="prog-bar" style="width:95.2%; background:#38bdf8;"></div></div>
+        <span class="prog-val">133.6 t/s</span>
       </div>
       <div class="prog-row">
-        <strong>Wave 6 Front D Trees + TreeBlockVerify (PR #7)</strong>
+        <strong>Wave 7 Cycle-Latency Cuts (PR #8, peak / 3-rep)</strong>
         <div class="prog-track"><div class="prog-bar" style="width:100%; background:linear-gradient(90deg,#2dd4bf,#34d399);"></div></div>
-        <span class="prog-val" style="color:var(--green);">133.6 t/s</span>
+        <span class="prog-val" style="color:var(--green);">140.3 t/s</span>
       </div>
     </div>
   </div>
 
   <div class="wave-grid">
     <div class="card">
-      <span class="pill pill-green">Wave 6 &bull; PR #7</span>
+      <span class="pill pill-green">Wave 7 &bull; PR #8</span>
       <h2 style="margin:10px 0 6px;">Real Long-Context Agent (<code>omp</code>)</h2>
       <p style="margin:0; font-size:0.86rem; color:var(--text-muted);">
-        Same <code>11.4K</code> benchmark prompt (stochastic <code>temp=0.6, top_p=0.95</code>) &mdash; Wave 6 ran 36 turns / 69K tokens up to <code>90.5K</code> context.
+        Same <code>11.4K</code> benchmark prompt (stochastic <code>temp=0.6, top_p=0.95</code>) &mdash; Wave 7 cuts backbone latency to <code>25.22 ms/cycle</code>.
       </p>
       <table class="wave-table">
         <thead>
-          <tr><th>Wave</th><th>Accept</th><th>Tok/Cyc</th><th>Pure</th><th>E2E</th></tr>
+          <tr><th>Wave</th><th>Backbone</th><th>Accept</th><th>Non-Copy</th><th>Peak Turn</th></tr>
         </thead>
         <tbody>
-          <tr><td>Wave 3 (PR #4)</td><td>~68%</td><td>3.10</td><td>102.4 t/s</td><td>~100 t/s</td></tr>
-          <tr><td>Wave 4 (PR #5)</td><td>68.9%</td><td>3.07</td><td>117.1 t/s</td><td>115.3 t/s</td></tr>
-          <tr><td>Wave 5 (PR #6)</td><td>74.1%</td><td>3.54</td><td>125.6 t/s</td><td>123.0 t/s</td></tr>
-          <tr class="hi"><td>Wave 6 (PR #7, 32K)</td><td>76.8%</td><td>3.85</td><td>142.2 t/s</td><td>139.2 t/s</td></tr>
-          <tr><td>Wave 6 (72K&rarr;89K turn)</td><td>79.7%</td><td>3.49</td><td><strong>120.9 t/s</strong></td><td><strong>118.3 t/s</strong></td></tr>
+          <tr><td>Wave 3 (PR #4)</td><td>29.59 ms/c</td><td>~68%</td><td>102.4 t/s</td><td>102.4 t/s</td></tr>
+          <tr><td>Wave 4 (PR #5)</td><td>25.58 ms/c</td><td>68.9%</td><td>110.3 t/s</td><td>117.1 t/s</td></tr>
+          <tr><td>Wave 5 (PR #6)</td><td>27.41 ms/c</td><td>74.1%</td><td>118.3 t/s</td><td>125.6 t/s</td></tr>
+          <tr><td>Wave 6 (PR #7)</td><td>26.50 ms/c</td><td>76.8%</td><td>119.7 t/s</td><td>142.2 t/s</td></tr>
+          <tr class="hi"><td>Wave 7 (PR #8)</td><td>25.22 ms/c</td><td>76.5%</td><td>123.1 t/s</td><td>130.9 t/s*</td></tr>
         </tbody>
       </table>
       <p style="margin:12px 0 0; font-size:0.82rem; color:var(--text-muted);">
-        <strong>Front D</strong> reallocates the fixed <code>M &le; 8</code> budget into an uncertainty-guided 1-checkpoint caterpillar tree
-        with <strong>Lean 4.36.0 machine-checked lossless <code>TreeBlockVerify</code></strong> (<code>0.025 ms/cycle</code>), sustaining
-        <strong>122.6 t/s pure</strong> across 69,071 tokens and <code>28.03 ms/cycle</code> flat at <code>90.5K</code> context (<code>0.000 GB</code> leak).
+        <strong>Wave 7</strong> adds O(1) in-place QSA tree rollback KV donation, vectorized <code>uint64</code> SSD-PLE gathers + grouped
+        <code>MADV_WILLNEED</code>, draft-only Q4 <code>g128</code> shadow <code>lm_head</code>, and zero-copy in-place DFlash2 ring KV
+        (<code>*130.9 t/s</code> pure across 23.5K tok with <code>260.6 t/s</code> tail; Wave 6 ran 69K tok / 36 turns up to <code>90.5K</code> ctx @ <code>122.6 t/s</code> avg).
       </p>
     </div>
 
     <div class="card">
-      <span class="pill pill-teal">Wave 3 &rarr; 6 Scaling</span>
-      <h2 style="margin:10px 0 6px;">SSE, Concurrent &amp; 14K–23K Benchmarks</h2>
+      <span class="pill pill-teal">Paired Back-to-Back (3-Rep)</span>
+      <h2 style="margin:10px 0 6px;">Wave 6 vs Wave 7 Benchmarks</h2>
       <p style="margin:0; font-size:0.86rem; color:var(--text-muted);">
-        Paired back-to-back SSE &amp; multi-stream progression on M5 Pro 48 GB (<code>0.000 GB</code> memory leak).
+        Same-session paired 3-rep benchmarks on M5 Pro 48 GB under <code>caffeinate -dim</code> (<code>0.000 GB</code> leak).
       </p>
       <table class="wave-table">
         <thead>
-          <tr><th>Workload</th><th>Wave 4</th><th>Wave 5</th><th>Wave 6</th></tr>
+          <tr><th>Workload</th><th>Wave 6</th><th>Wave 7</th><th>Delta</th></tr>
         </thead>
         <tbody>
-          <tr class="hi"><td>7-WL SSE Avg (3-rep)</td><td>127.8 t/s</td><td>126.7 t/s</td><td>133.6 t/s</td></tr>
-          <tr class="hi"><td>SSE <code>think+code</code> (1024t)</td><td>124.4 t/s</td><td>131.0 t/s</td><td>153.3 t/s</td></tr>
-          <tr class="hi"><td>SSE <code>div14k-cold</code> (384t)</td><td>103.5 t/s</td><td>97.0 t/s</td><td>110.2 t/s</td></tr>
-          <tr><td>SSE <code>code-pure</code> (512t)</td><td>187.0 t/s</td><td>203.3 t/s</td><td><strong>203.2 t/s</strong></td></tr>
-          <tr><td>PAR-2 LONG (2&times;15K sum)</td><td>127.1 t/s</td><td><strong>161.9 t/s</strong></td><td><strong>161.9 t/s</strong></td></tr>
-          <tr><td>PAR-4 (4&times;384 wall)</td><td>200.9 t/s</td><td>193.4 t/s</td><td><strong>198.7 t/s</strong></td></tr>
-          <tr><td>22.9K Greedy (512t)</td><td><strong>172.8 t/s</strong></td><td><strong>172.8 t/s</strong></td><td><strong>172.8 t/s</strong></td></tr>
+          <tr class="hi"><td>7-WL SSE Avg (3-rep)</td><td>122.6 t/s</td><td>133.5 t/s</td><td>+8.9%</td></tr>
+          <tr class="hi"><td>Greedy <code>think+code</code> (512t)</td><td>113.9 t/s</td><td>123.4 t/s</td><td>+8.3%</td></tr>
+          <tr class="hi"><td>SSE <code>code-pure</code> (512t)</td><td>183.9 t/s</td><td>208.2 t/s</td><td>+13.2%</td></tr>
+          <tr class="hi"><td>SSE <code>code-gen</code> (512t)</td><td>105.3 t/s</td><td>121.0 t/s</td><td>+14.9%</td></tr>
+          <tr class="hi"><td>SSE <code>think+code</code> (1024t)</td><td>127.0 t/s</td><td>144.6 t/s</td><td>+13.9%</td></tr>
+          <tr><td>SSE <code>div14k-warm</code></td><td>25.83 ms/c</td><td><strong>24.76 ms/c</strong></td><td><strong>-4.1%</strong></td></tr>
+          <tr><td>SSE <code>tool-call</code></td><td>24.82 ms/c</td><td><strong>22.55 ms/c</strong></td><td><strong>-9.1%</strong></td></tr>
+          <tr><td>PAR-4 (<code>top_k20</code> / <code>nuc</code>)</td><td>182.6 / 185.7</td><td><strong>188.4 / 191.9</strong></td><td><strong>+3.3%</strong></td></tr>
         </tbody>
       </table>
     </div>
