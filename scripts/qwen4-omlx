@@ -18,8 +18,8 @@ LOG_FILE="${STATE_DIR}/server.log"
 PORT="${QWEN4_PORT:-9931}"
 HOST="${QWEN4_HOST:-127.0.0.1}"
 SSD_CACHE_SIZE="${QWEN4_SSD_CACHE:-50GB}"
-HOT_CACHE_SIZE="${QWEN4_HOT_CACHE:-8GB}"
-MEM_GUARD="${QWEN4_MEM_GUARD:-balanced}"
+HOT_CACHE_SIZE="${QWEN4_HOT_CACHE:-2GB}"
+MEM_GUARD="${QWEN4_MEM_GUARD:-aggressive}"
 USE_STOCK=0
 KEEP_DISPLAY=0
 USE_CAFFEINATE=1
@@ -42,8 +42,8 @@ Options:
   --port N            Port to listen on (default: 9931, drop-in for omp)
   --host ADDR         Bind address (default: 127.0.0.1)
   --ssd-cache SIZE    Persistent SSD prefix cache limit (default: 50GB)
-  --hot-cache SIZE    In-memory hot prefix cache limit (default: 8GB)
-  --memory-guard TIER off|safe|balanced|aggressive (default: balanced)
+  --hot-cache SIZE    In-memory hot prefix cache limit (default: 2GB)
+  --memory-guard TIER off|safe|balanced|aggressive (default: aggressive)
   --stock             Use stock /Applications/oMLX.app instead of ~/src/omlx custom overlay
   --headless          Disable admin web dashboard (default: enabled at /admin)
   --keep-display      Use caffeinate -dim (also prevents display sleep & idle indexing)
