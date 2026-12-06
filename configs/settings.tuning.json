@@ -1,0 +1,21 @@
+{
+  "_comment": "Key M5 Pro 48 GB tuning overrides to apply inside ~/.omlx/settings.json (merge into your existing file; never commit auth.secret_key).",
+  "server": {
+    "burst_decode_mode": "aggressive",
+    "preserve_mid_system_cache": true,
+    "gpu_keep_warm_interval": 0.5,
+    "gpu_keep_warm_idle_window": 1800.0
+  },
+  "memory": {
+    "prefill_memory_guard": true,
+    "memory_guard_tier": "balanced"
+  },
+  "cache": {
+    "enabled": true,
+    "gdn_ssd_split_enabled": true,
+    "gdn_sidecar_precision": "bf16",
+    "ssd_cache_max_size": "50GB",
+    "hot_cache_max_size": "8GB",
+    "hot_cache_write_through": true
+  }
+}

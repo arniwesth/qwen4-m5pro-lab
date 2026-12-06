@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.so
+*.metallib
+.DS_Store
+*.log
+results/local_*.json
+.venv/

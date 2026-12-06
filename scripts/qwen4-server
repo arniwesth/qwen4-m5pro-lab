@@ -1,0 +1,336 @@
+#!/usr/bin/env zsh
+set -euo pipefail
+
+# Optimized llama-server launcher for Qwen4-35B-A3B (UD-Q4_K_XL) on Apple M5 Pro 48 GB
+# Tuned empirically for Metal 4 Neural Accelerators, native MTP + n-gram speculative decoding,
+# 256K unified KV cache, and multi-turn coding agents (omp).
+
+STATE_DIR="${HOME}/.local/state/qwen4-server"
+PID_FILE="${STATE_DIR}/server.pid"
+LOG_FILE="${STATE_DIR}/server.log"
+
+PORT="${QWEN4_PORT:-9931}"
+HOST="${QWEN4_HOST:-127.0.0.1}"
+CTX="${QWEN4_CTX:-262144}"
+SLOTS="${QWEN4_SLOTS:-4}"
+PROFILE="${QWEN4_PROFILE:-coding}"
+LAZY_MODE="${QWEN4_LAZY_MODE:-on}"
+VISION=0
+KEEP_DISPLAY=0
+USE_CAFFEINATE=1
+WEBUI=1
+EXTRA_ARGS=()
+
+find_model() {
+  local matches=(${HOME}/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/*/UD-Q4_K_XL/*-00001-of-*.gguf(N))
+  if (( ${#matches[@]} > 0 )); then
+    echo "${matches[-1]}"
+  fi
+}
+
+find_mmproj() {
+  local matches=(${HOME}/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/*/mmproj-*.gguf(N))
+  if (( ${#matches[@]} > 0 )); then
+    echo "${matches[-1]}"
+  fi
+}
+
+usage() {
+  cat <<'EOF'
+Usage: qwen4-server [start|stop|restart|status|logs|run] [options] [-- extra llama-server args]
+
+Commands:
+  run (default)       Run llama-server in the foreground
+  start               Start llama-server in the background and wait for /health
+  stop                Stop the background llama-server
+  restart             Restart the background llama-server
+  status              Show running status, memory, slots, and context config
+  logs                Tail server logs
+
+Options:
+  --profile MODE      Speculative decoding profile (default: coding)
+                        coding   : ngram-simple(n=8,m=12) + draft-mtp(n=2, probabilistic) [fastest code/think]
+                        longctx  : ngram-simple(n=10,m=16) + draft-mtp(n=1, probabilistic) [best long prose/analysis]
+                        mtp-only : draft-mtp(n=1, probabilistic) [pure MTP, no n-gram]
+  --ctx N             Unified context window (default: 262144)
+  --slots N           Parallel slots sharing unified KV (default: 4)
+  --port N            Port to listen on (default: 9931)
+  --host ADDR         Bind address (default: 127.0.0.1)
+  --vision            Load mmproj-BF16.gguf for image/video input (+861 MiB GPU RAM)
+  --lazy on|off       PLE lazy loading mode (default: on)
+  --keep-display      Use caffeinate -dim (also prevents display sleep & idle indexing)
+  --no-caffeinate     Do not wrap with caffeinate
+  --no-webui          Disable built-in Llama Chat web UI
+  -h, --help          Show this help
+EOF
+}
+
+CMD="run"
+if (( $# > 0 )); then
+  case "$1" in
+    run|start|stop|restart|status|logs)
+      CMD="$1"
+      shift
+      ;;
+  esac
+fi
+
+while (( $# > 0 )); do
+  case "$1" in
+    --profile)       PROFILE="$2"; shift 2 ;;
+    --ctx)           CTX="$2"; shift 2 ;;
+    --slots)         SLOTS="$2"; shift 2 ;;
+    --port)          PORT="$2"; shift 2 ;;
+    --host)          HOST="$2"; shift 2 ;;
+    --vision)        VISION=1; shift ;;
+    --lazy)          LAZY_MODE="$2"; shift 2 ;;
+    --keep-display)  KEEP_DISPLAY=1; shift ;;
+    --no-caffeinate) USE_CAFFEINATE=0; shift ;;
+    --no-webui)      WEBUI=0; shift ;;
+    -h|--help)       usage; exit 0 ;;
+    --)              shift; EXTRA_ARGS+=("$@"); break ;;
+    *)               EXTRA_ARGS+=("$1"); shift ;;
+  esac
+done
+
+build_args() {
+  local model_path
+  model_path="$(find_model)"
+
+  ARGS=(
+    --alias qwen4-35b-a3b
+    --host "${HOST}"
+    --port "${PORT}"
+    --jinja
+    -fa on
+    -t 4
+    -b 4096
+    -ub 2048
+    -c "${CTX}"
+    -np "${SLOTS}"
+    --kv-unified
+    -ctk q8_0
+    -ctv q8_0
+    -ctkd q8_0
+    -ctvd q8_0
+    --load-mode mmap
+    --lazy-mode "${LAZY_MODE}"
+    --cache-ram 8192
+    --ctx-checkpoints 64
+    --checkpoint-min-step 2048
+    --temp 1.0
+    --top-p 0.95
+    --top-k 20
+    --min-p 0.0
+    --metrics
+  )
+
+  if [[ -n "${model_path}" ]]; then
+    ARGS+=(-m "${model_path}" --offline)
+  else
+    ARGS+=(-hf "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL")
+  fi
+
+  if (( VISION == 1 )); then
+    local mmproj_path
+    mmproj_path="$(find_mmproj)"
+    if [[ -n "${mmproj_path}" ]]; then
+      ARGS+=(-mm "${mmproj_path}")
+    fi
+  else
+    ARGS+=(--no-mmproj)
+  fi
+
+  if (( WEBUI == 0 )); then
+    ARGS+=(--no-webui)
+  fi
+
+  case "${PROFILE}" in
+    coding)
+      ARGS+=(
+        --spec-type ngram-simple,draft-mtp
+        --spec-draft-n-max 2
+        --spec-draft-sampling probabilistic
+        --spec-ngram-simple-size-n 8
+        --spec-ngram-simple-size-m 12
+      )
+      ;;
+    longctx)
+      ARGS+=(
+        --spec-type ngram-simple,draft-mtp
+        --spec-draft-n-max 1
+        --spec-draft-sampling probabilistic
+        --spec-ngram-simple-size-n 10
+        --spec-ngram-simple-size-m 16
+      )
+      ;;
+    mtp-only)
+      ARGS+=(
+        --spec-type draft-mtp
+        --spec-draft-n-max 1
+        --spec-draft-sampling probabilistic
+      )
+      ;;
+    *)
+      echo "Unknown profile: ${PROFILE} (expected: coding, longctx, mtp-only)" >&2
+      exit 1
+      ;;
+  esac
+
+  if (( ${#EXTRA_ARGS[@]} > 0 )); then
+    ARGS+=("${EXTRA_ARGS[@]}")
+  fi
+}
+
+is_running() {
+  if [[ -f "${PID_FILE}" ]]; then
+    local pid
+    pid="$(<"${PID_FILE}")"
+    if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+stop_server() {
+  if is_running; then
+    local pid
+    pid="$(<"${PID_FILE}")"
+    echo "Stopping qwen4-server (PID ${pid})..."
+    kill -TERM "${pid}" 2>/dev/null || true
+    # Also terminate child llama-server if wrapped in caffeinate
+    pkill -TERM -P "${pid}" 2>/dev/null || true
+    for _ in {1..20}; do
+      kill -0 "${pid}" 2>/dev/null || break
+      sleep 0.25
+    done
+    if kill -0 "${pid}" 2>/dev/null; then
+      kill -KILL "${pid}" 2>/dev/null || true
+      pkill -KILL -P "${pid}" 2>/dev/null || true
+    fi
+    rm -f "${PID_FILE}"
+    echo "Stopped."
+  else
+    rm -f "${PID_FILE}"
+    # Check if an unmanaged llama-server is listening on PORT
+    local stray
+    stray="$(lsof -tiTCP:${PORT} -sTCP:LISTEN 2>/dev/null || true)"
+    if [[ -n "${stray}" ]]; then
+      echo "Stopping unmanaged listener on port ${PORT} (PID ${stray})..."
+      kill -TERM ${stray} 2>/dev/null || true
+      sleep 1
+    else
+      echo "qwen4-server is not running."
+    fi
+  fi
+}
+
+status_server() {
+  if curl -sf "http://${HOST}:${PORT}/health" >/dev/null 2>&1; then
+    echo "Status: RUNNING on http://${HOST}:${PORT}"
+    local lpid
+    lpid="$(lsof -tiTCP:${PORT} -sTCP:LISTEN 2>/dev/null | head -n 1 || true)"
+    if [[ -n "${lpid}" ]]; then
+      local rss_kb
+      rss_kb="$(ps -o rss= -p "${lpid}" 2>/dev/null | tr -d ' ' || echo 0)"
+      printf "PID: %s | RSS: %.2f GiB\n" "${lpid}" "$(( rss_kb / 1048576.0 ))"
+    fi
+    curl -s "http://${HOST}:${PORT}/v1/models" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+for m in d.get("data", []):
+    meta = m.get("meta", {})
+    mods = m.get("architecture", {}).get("input_modalities", [])
+    print("Model:", m.get("id"), "| n_ctx:", meta.get("n_ctx"), "| modalities:", mods)
+' 2>/dev/null || true
+    curl -s "http://${HOST}:${PORT}/props" | python3 -c '
+import json, sys
+p = json.load(sys.stdin)
+params = p.get("default_generation_settings", {}).get("params", {})
+print("Slots:", p.get("total_slots"), "| temp:", params.get("temperature"), "top_p:", round(params.get("top_p", 0), 2), "top_k:", params.get("top_k"))
+' 2>/dev/null || true
+    if [[ -n "${lpid}" ]]; then
+      local spec_info
+      spec_info="$(ps -o args= -p "${lpid}" 2>/dev/null | grep -oE -- '--spec-type [^ ]+ --spec-draft-n-max [^ ]+ --spec-draft-sampling [^ ]+' || true)"
+      [[ -n "${spec_info}" ]] && echo "Spec: ${spec_info}"
+    fi
+  else
+    echo "Status: STOPPED (nothing listening on ${HOST}:${PORT})"
+    return 1
+  fi
+}
+
+start_server() {
+  mkdir -p "${STATE_DIR}"
+  if curl -sf "http://${HOST}:${PORT}/health" >/dev/null 2>&1; then
+    echo "qwen4-server is already running on http://${HOST}:${PORT}."
+    status_server
+    return 0
+  fi
+  build_args
+  local -a runner=(llama-server "${ARGS[@]}")
+  if (( USE_CAFFEINATE == 1 )); then
+    if (( KEEP_DISPLAY == 1 )); then
+      runner=(caffeinate -dim "${runner[@]}")
+    else
+      runner=(caffeinate -im "${runner[@]}")
+    fi
+  fi
+  nohup "${runner[@]}" > "${LOG_FILE}" 2>&1 < /dev/null &
+  local bg_pid=$!
+  echo "${bg_pid}" > "${PID_FILE}"
+  echo "Starting qwen4-server (PID ${bg_pid}, profile=${PROFILE}, ctx=${CTX}, slots=${SLOTS})..."
+  for _ in {1..120}; do
+    if ! kill -0 "${bg_pid}" 2>/dev/null; then
+      echo "Server exited unexpectedly. Last log lines:" >&2
+      tail -n 25 "${LOG_FILE}" >&2
+      rm -f "${PID_FILE}"
+      return 1
+    fi
+    if curl -sf "http://${HOST}:${PORT}/health" >/dev/null 2>&1; then
+      echo "Ready! Log: ${LOG_FILE}"
+      status_server
+      return 0
+    fi
+    sleep 0.25
+  done
+  echo "Timed out waiting for /health. Check ${LOG_FILE}" >&2
+  return 1
+}
+
+# Keep Metal residency sets pinned for 1 hour between coding-agent turns (default is 180s)
+export GGML_METAL_RESIDENCY_KEEP_ALIVE_S="${GGML_METAL_RESIDENCY_KEEP_ALIVE_S:-3600}"
+
+case "${CMD}" in
+  stop)
+    stop_server
+    ;;
+  status)
+    status_server
+    ;;
+  logs)
+    mkdir -p "${STATE_DIR}"
+    touch "${LOG_FILE}"
+    exec tail -f "${LOG_FILE}"
+    ;;
+  restart)
+    stop_server
+    start_server
+    ;;
+  start)
+    start_server
+    ;;
+  run)
+    build_args
+    if (( USE_CAFFEINATE == 1 )); then
+      if (( KEEP_DISPLAY == 1 )); then
+        exec caffeinate -dim llama-server "${ARGS[@]}"
+      else
+        exec caffeinate -im llama-server "${ARGS[@]}"
+      fi
+    else
+      exec llama-server "${ARGS[@]}"
+    fi
+    ;;
+esac

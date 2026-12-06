@@ -1,0 +1,253 @@
+#!/usr/bin/env zsh
+set -euo pipefail
+
+# Optimized oMLX 0.8.5 launcher for Qwen4-35B-A3B-oQ4e-mtp on Apple M5 Pro 48 GB
+# Empirically tuned for M5 Metal 4 Neural Accelerators (INT8 A8 prefill + Lightning MTP max_depth=5
+# + SSD PLE offload + 2-tier RAM/SSD persistent prefix cache).
+
+OMLX_APP_RES="/Applications/oMLX.app/Contents/Resources"
+OMLX_CLI="/Applications/oMLX.app/Contents/MacOS/omlx-cli"
+CUSTOM_SRC="${QWEN4_OMLX_SRC:-${HOME}/src/omlx}"
+OMLX_DIR="${HOME}/.omlx"
+MODEL_DIR="${OMLX_DIR}/models"
+CACHE_DIR="${OMLX_DIR}/cache"
+STATE_DIR="${HOME}/.local/state/qwen4-omlx"
+PID_FILE="${STATE_DIR}/server.pid"
+LOG_FILE="${STATE_DIR}/server.log"
+
+PORT="${QWEN4_PORT:-9931}"
+HOST="${QWEN4_HOST:-127.0.0.1}"
+SSD_CACHE_SIZE="${QWEN4_SSD_CACHE:-50GB}"
+HOT_CACHE_SIZE="${QWEN4_HOT_CACHE:-8GB}"
+MEM_GUARD="${QWEN4_MEM_GUARD:-balanced}"
+USE_STOCK=0
+KEEP_DISPLAY=0
+USE_CAFFEINATE=1
+HEADLESS=0
+EXTRA_ARGS=()
+
+usage() {
+  cat <<'EOF'
+Usage: qwen4-omlx [start|stop|restart|status|logs|run] [options] [-- extra omlx serve args]
+
+Commands:
+  run (default)       Run oMLX server in the foreground
+  start               Start oMLX in the background and wait for /v1/models
+  stop                Stop the background oMLX server
+  restart             Restart the background oMLX server
+  status              Show running status, memory, model, and cache info
+  logs                Tail server logs
+
+Options:
+  --port N            Port to listen on (default: 9931, drop-in for omp)
+  --host ADDR         Bind address (default: 127.0.0.1)
+  --ssd-cache SIZE    Persistent SSD prefix cache limit (default: 50GB)
+  --hot-cache SIZE    In-memory hot prefix cache limit (default: 8GB)
+  --memory-guard TIER off|safe|balanced|aggressive (default: balanced)
+  --stock             Use stock /Applications/oMLX.app instead of ~/src/omlx custom overlay
+  --headless          Disable admin web dashboard (default: enabled at /admin)
+  --keep-display      Use caffeinate -dim (also prevents display sleep & idle indexing)
+  --no-caffeinate     Do not wrap with caffeinate
+  -h, --help          Show this help
+EOF
+}
+
+CMD="run"
+if (( $# > 0 )); then
+  case "$1" in
+    run|start|stop|restart|status|logs)
+      CMD="$1"
+      shift
+      ;;
+  esac
+fi
+
+while (( $# > 0 )); do
+  case "$1" in
+    --port)          PORT="$2"; shift 2 ;;
+    --host)          HOST="$2"; shift 2 ;;
+    --ssd-cache)     SSD_CACHE_SIZE="$2"; shift 2 ;;
+    --hot-cache)     HOT_CACHE_SIZE="$2"; shift 2 ;;
+    --memory-guard)  MEM_GUARD="$2"; shift 2 ;;
+    --stock)         USE_STOCK=1; shift ;;
+    --headless)      HEADLESS=1; shift ;;
+    --keep-display)  KEEP_DISPLAY=1; shift ;;
+    --no-caffeinate) USE_CAFFEINATE=0; shift ;;
+    -h|--help)       usage; exit 0 ;;
+    --)              shift; EXTRA_ARGS+=("$@"); break ;;
+    *)               EXTRA_ARGS+=("$1"); shift ;;
+  esac
+done
+
+build_args() {
+  mkdir -p "${CACHE_DIR}" "${STATE_DIR}"
+  ARGS=(
+    serve
+    --model-dir "${MODEL_DIR}"
+    --host "${HOST}"
+    --port "${PORT}"
+    --paged-ssd-cache-dir "${CACHE_DIR}"
+    --paged-ssd-cache-max-size "${SSD_CACHE_SIZE}"
+    --hot-cache-max-size "${HOT_CACHE_SIZE}"
+    --hot-cache-write-through
+    --memory-guard "${MEM_GUARD}"
+    --no-hf-cache
+  )
+  if (( HEADLESS == 1 )); then
+    ARGS+=(--headless)
+  fi
+  if (( ${#EXTRA_ARGS[@]} > 0 )); then
+    ARGS+=("${EXTRA_ARGS[@]}")
+  fi
+}
+
+is_running() {
+  if [[ -f "${PID_FILE}" ]]; then
+    local pid
+    pid="$(<"${PID_FILE}")"
+    if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+stop_server() {
+  if is_running; then
+    local pid
+    pid="$(<"${PID_FILE}")"
+    echo "Stopping qwen4-omlx (PID ${pid})..."
+    kill -TERM "${pid}" 2>/dev/null || true
+    pkill -TERM -P "${pid}" 2>/dev/null || true
+    for _ in {1..30}; do
+      kill -0 "${pid}" 2>/dev/null || break
+      sleep 0.25
+    done
+    if kill -0 "${pid}" 2>/dev/null; then
+      kill -KILL "${pid}" 2>/dev/null || true
+      pkill -KILL -P "${pid}" 2>/dev/null || true
+    fi
+    rm -f "${PID_FILE}"
+    echo "Stopped."
+  else
+    rm -f "${PID_FILE}"
+    local stray
+    stray="$(lsof -tiTCP:${PORT} -sTCP:LISTEN 2>/dev/null || true)"
+    if [[ -n "${stray}" ]]; then
+      echo "Stopping listener on port ${PORT} (PID ${stray})..."
+      kill -TERM ${stray} 2>/dev/null || true
+      sleep 1
+    else
+      echo "qwen4-omlx is not running."
+    fi
+  fi
+}
+
+status_server() {
+  if curl -sf "http://${HOST}:${PORT}/v1/models" >/dev/null 2>&1; then
+    echo "Status: RUNNING (oMLX 0.8.5) on http://${HOST}:${PORT}"
+    local lpid
+    lpid="$(lsof -tiTCP:${PORT} -sTCP:LISTEN 2>/dev/null | head -n 1 || true)"
+    if [[ -n "${lpid}" ]]; then
+      local rss_kb
+      rss_kb="$(ps -o rss= -p "${lpid}" 2>/dev/null | tr -d ' ' || echo 0)"
+      printf "PID: %s | Host RSS: %.2f GiB (MLX GPU weights: ~21.2 GB with SSD PLE offload)\n" "${lpid}" "$(( rss_kb / 1048576.0 ))"
+    fi
+    curl -s "http://${HOST}:${PORT}/v1/models" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+for m in d.get("data", []):
+    print("Model:", m.get("id"), "| context:", m.get("context_length") or m.get("max_model_len") or "262144")
+' 2>/dev/null || true
+    if [[ -d "${CACHE_DIR}" ]]; then
+      echo "SSD Cache: $(du -sh "${CACHE_DIR}" 2>/dev/null | awk '{print $1}') (${CACHE_DIR})"
+    fi
+  else
+    echo "Status: STOPPED (nothing listening on ${HOST}:${PORT})"
+    return 1
+  fi
+}
+
+build_runner() {
+  build_args
+  local -a base_cmd
+  if (( USE_STOCK == 0 )) && [[ -d "${CUSTOM_SRC}/omlx" ]]; then
+    local pyroot="${OMLX_APP_RES}/Python"
+    local cpython="${pyroot}/cpython-3.11"
+    local mlx_site="${pyroot}/framework-mlx-base/lib/python3.11/site-packages"
+    export PYTHONHOME="${cpython}"
+    export PYTHONDONTWRITEBYTECODE=1
+    export PYTHONPATH="${CUSTOM_SRC}:${OMLX_APP_RES}:${mlx_site}"
+    base_cmd=("${cpython}/bin/python3" -m omlx.cli "${ARGS[@]}")
+  else
+    base_cmd=("${OMLX_CLI}" "${ARGS[@]}")
+  fi
+  if (( USE_CAFFEINATE == 1 )); then
+    if (( KEEP_DISPLAY == 1 )); then
+      RUNNER=(caffeinate -dim "${base_cmd[@]}")
+    else
+      RUNNER=(caffeinate -im "${base_cmd[@]}")
+    fi
+  else
+    RUNNER=("${base_cmd[@]}")
+  fi
+}
+
+start_server() {
+  mkdir -p "${STATE_DIR}"
+  if curl -sf "http://${HOST}:${PORT}/v1/models" >/dev/null 2>&1; then
+    echo "A server is already listening on http://${HOST}:${PORT}."
+    status_server
+    return 0
+  fi
+  build_runner
+  local build_tag="stock v0.8.5"
+  if (( USE_STOCK == 0 )) && [[ -d "${CUSTOM_SRC}/.git" ]]; then
+    build_tag="$(git -C "${CUSTOM_SRC}" rev-parse --abbrev-ref HEAD 2>/dev/null)@$(git -C "${CUSTOM_SRC}" rev-parse --short HEAD 2>/dev/null)"
+  fi
+  nohup "${RUNNER[@]}" > "${LOG_FILE}" 2>&1 < /dev/null &
+  local bg_pid=$!
+  echo "${bg_pid}" > "${PID_FILE}"
+  echo "Starting qwen4-omlx [${build_tag}] (PID ${bg_pid}, port=${PORT}, ssd-cache=${SSD_CACHE_SIZE}, hot-cache=${HOT_CACHE_SIZE})..."
+  for _ in {1..120}; do
+    if ! kill -0 "${bg_pid}" 2>/dev/null; then
+      echo "oMLX exited unexpectedly. Last log lines:" >&2
+      tail -n 25 "${LOG_FILE}" >&2
+      rm -f "${PID_FILE}"
+      return 1
+    fi
+    if curl -sf "http://${HOST}:${PORT}/v1/models" >/dev/null 2>&1; then
+      echo "Ready! Log: ${LOG_FILE} | Admin UI: http://${HOST}:${PORT}/admin"
+      status_server
+      return 0
+    fi
+    sleep 0.25
+  done
+  echo "Timed out waiting for oMLX. Check ${LOG_FILE}" >&2
+  return 1
+}
+
+case "${CMD}" in
+  stop)
+    stop_server
+    ;;
+  status)
+    status_server
+    ;;
+  logs)
+    mkdir -p "${STATE_DIR}"
+    touch "${LOG_FILE}"
+    exec tail -f "${LOG_FILE}"
+    ;;
+  restart)
+    stop_server
+    start_server
+    ;;
+  start)
+    start_server
+    ;;
+  run)
+    build_runner
+    exec "${RUNNER[@]}"
+    ;;
+esac

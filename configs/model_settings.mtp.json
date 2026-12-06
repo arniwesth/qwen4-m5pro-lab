@@ -1,0 +1,27 @@
+{
+  "version": 3,
+  "models": {
+    "Qwen4-35B-A3B-oQ4e-mtp": {
+      "trust_remote_code": true,
+      "model_alias": "qwen4-35b-a3b",
+      "display_name": "Qwen4-35B-A3B (oQ4e + Lightning MTP)",
+      "is_default": true,
+      "is_pinned": true,
+      "max_context_window": 262144,
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 20,
+      "min_p": 0.0,
+      "preserve_thinking": true,
+      "cache_reasoning_output": true,
+      "qwen4_ple_ssd_offload": true,
+      "mtp_enabled": true,
+      "mtp_adaptive_max_depth": 5,
+      "dflash_enabled": false,
+      "a8_prefill_enabled": true,
+      "a8_prefill_min_tokens": 128,
+      "activation_fp16_enabled": false,
+      "turboquant_kv_enabled": false
+    }
+  }
+}
