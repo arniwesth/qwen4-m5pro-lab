@@ -24,13 +24,15 @@ All numbers measured end-to-end over SSE streaming with [`benchmarks/bench_sse.p
 | `custom-m5pro` DFlash2 Q4 `fixed8` (`block=8`) | 107.5 t/s | 174.6 t/s | 90.5 t/s | 114.3 t/s | 2,984 t/s (4.68s) | 95.6 / 62.6 t/s | 0.74s | 22.0 GB |
 | `custom-m5pro` DFlash2 BF16 `adaptive` | 107.6 t/s | 166.8 t/s | 93.4 t/s | 114.3 t/s | 2,884 t/s (4.84s) | 82.4 / 81.4 t/s | 0.75s | 21.7 GB |
 | `custom-m5pro` DFlash2 Q4 NAX `adaptive` (stock MoE) | 112.4 t/s | 161.5 t/s | 98.8 t/s | 123.2 t/s | 3,085 t/s (4.53s) | 95.3 / 83.1 t/s | 0.71s | 21.4–22.1 GB |
-| **Daily Driver: + Custom Metal 4 NAX Dedup MoE (`5dc12c0`)** | **116.6 t/s** | **184.2 t/s** | **104.7 t/s** | **120.9 t/s** | **3,072 t/s (4.55s)** | **89.8 / 83.5 t/s** | **0.72s** | **21.4–22.1 GB** |
+| Daily Driver v1: + Metal 4 NAX Dedup MoE (`5dc12c0`) | 116.6 t/s | 184.2 t/s | 104.7 t/s | 120.9 t/s | 3,072 t/s (4.55s) | 89.8 / 83.5 t/s | 0.72s | 21.4–22.1 GB |
+| **Combined NAX Stack (`main` + PR #1/#2/#3, `adaptive`, `block=8`)** | **116.4 t/s** | **162.9 t/s** | **109.4 t/s** | **133.1 t/s** | **3,079 t/s (4.54s)** | **92.5 / 83.9 t/s** | **0.71s** | **21.4–22.1 GB** |
+| **Combined NAX Stack (`main` + PR #1/#2/#3, `fixed8`, `block=8`)** | **116.8 t/s** | **235.4 t/s** | 86.2 t/s | 117.3 t/s | 2,924 t/s (4.78s) | 75.7 / — t/s | 0.76s | 21.4–22.1 GB |
 
-Real coding-agent (`omp`) & deterministic verify telemetry on `custom-m5pro@5dc12c0`:
-- **`M=8` fixed-block verify latency:** dropped across all 7 workloads (`31.9 → 30.0 ms/cycle` short context, `35.5 → 33.3 ms/cycle` at 14K; `think+code` hit **`131.6 tok/s`**, 121-token greedy parity **`0.75s` / `161 tok/s`**).
-- **Sustained long coding-agent turn:** `11,394` generated tokens at **`103.7 tok/s`** (`11,389`-token prompt, **`0.80s` TTFT**).
-- **Warm hot-cache hit (`9.5K`-token system prompt):** **`0.10s` TTFT**, `88–110 tok/s`.
-- **4-way parallel concurrency (`omp bench --par 4`):** **`153–169 tok/s` aggregate** (`+5.5%` faster than pre-kernel `145–160 tok/s`, TTFT p50 **`292ms`** / p95 **`555ms`** vs `447ms / 1.2s`).
+Real coding-agent (`omp`) & deterministic verify telemetry on the combined NAX stack (`arniwesth/omlx` PR #1 + PR #2 + PR #3):
+- **`M=8` fixed-block verify latency:** dropped from `31.9 ms/cycle` (pre-kernels) → `30.0 ms/cycle` (NAX MoE only) → **`26.5–28.4 ms/cycle`** short context and **`31.7–32.0 ms/cycle`** at 14K (down from `35.5 ms/cycle` pre-kernels); `code-pure` peaked at **`235.4 tok/s`** (`7.21 tok/cycle` with wide copy), `think+code` (`adaptive`) hit **`133.1 tok/s`**.
+- **Single-stream `omp bench --par 1`:** **`86.0–87.8 tok/s`** (`64–72ms` warm TTFT, up from `78.6–82.6 tok/s`).
+- **4-way parallel concurrency (`omp bench --par 4`):** **`180–186 tok/s` aggregate** steady-state (`43.8–45.5 tok/s` per stream, `43.8 tok/s` summary vs `38.0` pre-kernels = **`+20%` aggregate**, TTFT p50 **`314ms`** / p95 **`531ms`** vs `447ms / 1.2s`).
+- **Sustained long coding-agent turn:** `11,394` generated tokens at **`103.7 tok/s`** (`11,389`-token prompt, **`0.80s` TTFT**); warm hot-cache hit (`9.5K` system prompt): **`0.10s` TTFT**.
 
 ---
 
@@ -50,18 +52,17 @@ Real coding-agent (`omp`) & deterministic verify telemetry on `custom-m5pro@5dc1
 
 See [`docs/kernel-roadmap.md`](docs/kernel-roadmap.md) for the full 40-layer cold-DRAM profile and kernel progression, and [`docs/m5pro-gpu-kernel-stack.html`](docs/m5pro-gpu-kernel-stack.html) for an interactive visual explainer of the M5 Pro Metal 4 / NAX GPU kernel stack (execution path, 32-lane `BaseNAXFrag` tile explorer, roofline plot, and 5-launch MoE compaction simulator):
 
-1. **Completed — Metal 4 NAX Expert-Deduplicated + Folded-Shared MoE Verify (`M = 5..16`)** ([`kernels/moe_dedup_nax_v2.py`](kernels/moe_dedup_nax_v2.py), integrated in `arniwesth/omlx@5dc12c0`):
-   - **5 GPU launches/layer** (down from 14), **zero CPU–GPU sync**, **236–240 GB/s** end-to-end across all 40 independent layers (78% of 307 GB/s peak DRAM bandwidth including router, softmax, top-k, compaction, shared expert, and combine):
-   - **`M=6`:** `9.22 → 8.14 ms` (`1.13×`, `-1.08 ms`)
-   - **`M=8`:** `11.42 → 8.98 ms` (**`1.27×`**, `-2.44 ms/cycle`)
-   - **`M=12`:** `15.74 → 10.33 ms` (**`1.52×`**, `-5.41 ms/cycle`)
-   - **`M=16`:** `20.33 → 11.44 ms` (**`1.78×`**, `-8.90 ms/cycle`)
-   - Still beats `routed_verify_window` at `M >= 6` on worst-case uncorrelated IID inputs (`max_diff40 <= 0.0625`), and verified **bit-exact greedy parity** (`EXACT_MATCH=True`).
-2. **Completed — QSA Fused Masked Verify Dispatch on M5 NAX (`<= 16` rows)** (`arniwesth/omlx@b58530e`):
-   - Removed the stale `not is_nax_available()` gate on `prefer_masked` for `<= 16` rows, accelerating rank-2 text-only QSA verify by **`1.23×–2.62×`** (`-2.0 to -12.6 ms/cycle`) across 2.5K–32K context.
-3. **Next targets:**
-   - Extend `qwen35_moe_dedup_nax` to `M = 17..32` (`RF = 2`) for higher-concurrency `omp` batching.
-   - Extend fused Hyper-Connections V2 (`hc_fused.py`) past `_V2_MAX_ROWS = 6 → 8..16` (5.97–9.35 ms across 80 sites).
+1. **Completed — Metal 4 NAX Expert-Deduplicated + Folded-Shared MoE Verify (`M = 5..32`)** ([`kernels/moe_dedup_nax_v3.py`](kernels/moe_dedup_nax_v3.py), [`arniwesth/omlx#1`](https://github.com/arniwesth/omlx/pull/1)):
+   - **5 GPU launches/layer**, **zero CPU–GPU sync**, **236–240 GB/s** end-to-end across 40 cold-DRAM layers; `M = 17..32` uses `grid.z` (`NZ = 2`) with immediate 1-byte early-return for experts with `<= 16` rows (zero register spill):
+   - **Single-stream `M=6..16`:** `M=6`: `8.33 → 6.65 ms` (`1.25×`); `M=8`: `10.45 → 7.43 ms` (`1.41×`); `M=12`: `14.70 → 8.50 ms` (`1.73×`); `M=16`: `18.97 → 9.27 ms` (`2.05×`).
+   - **4-stream concurrent `M=20..32`:** `M=20`: `28.60 → 19.07 ms` (`1.50×`, `-9.53 ms`); `M=24`: `32.64 → 20.33 ms` (`1.61×`, `-12.31 ms`); `M=32`: `40.45 → 22.61 ms` (`1.79×`, `-17.84 ms`).
+   - Still beats baseline on worst-case uncorrelated IID inputs across every `M = 6..32` (`1.01×–1.20×`), with bit-exact greedy parity (`EXACT_MATCH=True`).
+2. **Completed — 3-Launch Metal 4 NAX Hyper-Connection Verify (`M = 2..32`) + DFlash2 NAX Unlock + 14K QSA Gate** ([`kernels/hc_nax_verify_v4.py`](kernels/hc_nax_verify_v4.py), [`arniwesth/omlx#3`](https://github.com/arniwesth/omlx/pull/3)):
+   - Replaces scalar per-row `hc_fused.fused_forward` (`M <= 16`) and 64-row prefill-tiled `verify_forward` (`M > 16`) across all 80 layer HC sites + final mixer (`359.3 MB` 8-bit `g64`), using an `8 KB` shared union TG buffer (`act_smem -> mix_smem`) and `RF = 1` via `grid.z` (zero register spill at `M = 17..32`).
+   - **True serial 80-site cold-DRAM chain (`max_diff = 0.00781`):** `M=4`: `4.26 → 3.61 ms` (`1.18×`); `M=6`: `5.52 → 3.69 ms` (`1.50×`); **`M=8`: `6.00 → 3.54 ms` (`1.69×`, `-2.46 ms/cycle`)**; **`M=12`: `7.47 → 3.84 ms` (`1.95×`, `-3.63 ms/cycle`)**; **`M=16`: `9.12 → 3.93 ms` (`2.32×`, `-5.19 ms/cycle`)**; `M=24`: `5.44 → 4.22 ms` (`1.29×`); `M=32`: `5.77 → 4.79 ms` (`1.20×`).
+   - Unlocks multi-row NAX verify kernels for DFlash2 on M5 NAX GPUs (`LanguageModel._omlx_mtp_row_exact_verify` stays `True` for Lightning MTP & non-NAX GPUs) and keeps `_row_exact_masked_verify` engaged above 2K context (`-4.2 ms/cycle` at 14K).
+3. **Completed — QSA Fused Masked Verify Dispatch on M5 NAX (`<= 16` rows)** (`arniwesth/omlx@b58530e` & `arniwesth/omlx#3`):
+   - Accelerated QSA verify by **`1.23×–2.62×`** (`-2.0 to -12.6 ms/cycle`) across 2.5K–32K context.
 
 ---
 
