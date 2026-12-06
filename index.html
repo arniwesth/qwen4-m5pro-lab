@@ -351,24 +351,24 @@
     </p>
     <div class="stats">
       <div class="stat hi">
-        <div class="stat-k">Daily Driver Avg</div>
-        <div class="stat-v">116.6 tok/s</div>
-        <div class="stat-s">184.2 tok/s on <code>code-pure</code></div>
+        <div class="stat-k">Wave 4 SSE Avg</div>
+        <div class="stat-v">127.8 tok/s</div>
+        <div class="stat-s">187.0 t/s <code>code-pure</code> &bull; 103.5 t/s @ 14K</div>
       </div>
       <div class="stat hi">
-        <div class="stat-k">Custom NAX MoE (M=16)</div>
-        <div class="stat-v">20.33 &rarr; 11.44 ms</div>
-        <div class="stat-s">236–240 GB/s (78% peak DRAM)</div>
+        <div class="stat-k">PAR-4 / 46K Agent</div>
+        <div class="stat-v">200.9 / 117.1 t/s</div>
+        <div class="stat-s">244.9 t/s stream-sum &bull; 25.58 ms/cyc @ 43K</div>
       </div>
       <div class="stat">
-        <div class="stat-k">14K Prefill Speed</div>
-        <div class="stat-v">3,072 tok/s</div>
-        <div class="stat-s">4.55s cold TTFT &bull; 0.72s warm</div>
+        <div class="stat-k">14K–16K Prefill</div>
+        <div class="stat-v">3,070–3,195 t/s</div>
+        <div class="stat-s">4.55s cold TTFT &bull; 0.33s warm</div>
       </div>
       <div class="stat">
         <div class="stat-k">Active GPU Memory</div>
-        <div class="stat-v">21.4–22.1 GB</div>
-        <div class="stat-s">Full 262K ctx + SSD PLE offload</div>
+        <div class="stat-v">21.6–22.6 GB</div>
+        <div class="stat-s">262K ctx + SSD PLE &bull; 0.000 GB leak</div>
       </div>
     </div>
   </header>
@@ -404,8 +404,8 @@
         <span class="pill pill-purple">Companion Fork</span>
         <h3>arniwesth/omlx (<code>custom-m5pro</code>)</h3>
         <p>
-          Live custom Metal 4 / NAX patches including <code>qwen35_moe_dedup_nax.py</code> (5-launch zero-sync MoE verify)
-          and QSA fused masked verify dispatch for M5 Pro.
+          Live custom Metal 4 / NAX patches (PR #1–#5): Split-K NAX sparse QSA, NAX Split-K DFlash2 ring attention,
+          raw-logit nucleus+<code>min_p</code> verify, zero-copy GDN, NAX hyper-connections, and 5-launch NAX MoE dedup.
         </p>
       </div>
       <span class="cta">Browse oMLX Patches &rarr;</span>
@@ -420,33 +420,33 @@
     <div class="prog-list">
       <div class="prog-row">
         <span><code>mlx-lm</code> Server V2</span>
-        <div class="prog-track"><div class="prog-bar" style="width:44.2%; background:#64748b;"></div></div>
+        <div class="prog-track"><div class="prog-bar" style="width:40.3%; background:#64748b;"></div></div>
         <span class="prog-val">51.5 t/s</span>
       </div>
       <div class="prog-row">
         <span>Baseline <code>llama.cpp</code> (UD-Q4_K_XL)</span>
-        <div class="prog-track"><div class="prog-bar" style="width:47.9%; background:#64748b;"></div></div>
+        <div class="prog-track"><div class="prog-bar" style="width:43.7%; background:#64748b;"></div></div>
         <span class="prog-val">55.8 t/s</span>
       </div>
       <div class="prog-row">
         <span>Tuned <code>llama.cpp</code> (ngram + MTP)</span>
-        <div class="prog-track"><div class="prog-bar" style="width:62.1%; background:#60a5fa;"></div></div>
+        <div class="prog-track"><div class="prog-bar" style="width:56.7%; background:#60a5fa;"></div></div>
         <span class="prog-val">72.4 t/s</span>
       </div>
       <div class="prog-row">
         <span>Stock <code>oMLX 0.8.5</code> (oQ4e-mtp)</span>
-        <div class="prog-track"><div class="prog-bar" style="width:81.6%; background:#818cf8;"></div></div>
+        <div class="prog-track"><div class="prog-bar" style="width:74.4%; background:#818cf8;"></div></div>
         <span class="prog-val">95.1 t/s</span>
       </div>
       <div class="prog-row">
-        <span><code>custom-m5pro</code> DFlash2 Q4 NAX (stock MoE)</span>
-        <div class="prog-track"><div class="prog-bar" style="width:96.4%; background:#2dd4bf;"></div></div>
-        <span class="prog-val">112.4 t/s</span>
+        <span><code>custom-m5pro</code> Wave 1–3 NAX (PR #1–#4)</span>
+        <div class="prog-track"><div class="prog-bar" style="width:93.6%; background:#2dd4bf;"></div></div>
+        <span class="prog-val">119.6 t/s</span>
       </div>
       <div class="prog-row">
-        <strong>Daily Driver + Custom NAX Dedup MoE</strong>
+        <strong>Wave 4 Full NAX Stack (PR #5)</strong>
         <div class="prog-track"><div class="prog-bar" style="width:100%; background:linear-gradient(90deg,#2dd4bf,#34d399);"></div></div>
-        <span class="prog-val" style="color:var(--green);">116.6 t/s</span>
+        <span class="prog-val" style="color:var(--green);">127.8 t/s</span>
       </div>
     </div>
   </div>
