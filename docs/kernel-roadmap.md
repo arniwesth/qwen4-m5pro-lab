@@ -68,7 +68,25 @@ Model geometry (`config.json`):
 
 ---
 
-## 4. Verification Protocol
+## 4. Empirical Profile & Completed Kernel Results (M5 Pro 20-Core, Cold-DRAM 40L)
+
+Running [`profiler/profile_qwen4_verify.py`](../profiler/profile_qwen4_verify.py) across all 40 layers (zero SLC cheating) refined our priorities immediately:
+
+- **Already near DRAM roofline (deprioritized):**
+  - `lm_head` (`413 MB`, 6-bit g64): `1.67–2.24 ms` (~200–245 GB/s). Stock MLX `quantized_matmul` already matches or beats `sg8` / `nax_skinny` on M5 Pro.
+  - `GDN (30L)`: `5.19 ms @ M=1` → `6.19 ms @ M=8` → `6.61 ms @ M=16` (~200 GB/s, nearly flat).
+- **Shipped — Target 1 (Metal 4 NAX Expert-Deduplicated + Folded-Shared MoE Verify, `arniwesth/omlx@5dc12c0`):**
+  - Integrated in `omlx/patches/qwen35_moe_dedup_nax.py` (5 GPU launches/layer, zero CPU-GPU sync, `5 <= M <= 16`).
+  - Independent 40-layer cold-DRAM speedups (correlated code activations / worst-case IID):
+    - `M=6`: `9.22 → 8.14 ms` (`1.13×`) / `12.30 → 11.97 ms` (`1.03×`)
+    - `M=8`: `11.42 → 8.98 ms` (**`1.27×`**, `236 GB/s` end-to-end) / `15.89 → 14.82 ms` (`1.07×`)
+    - `M=12`: `15.74 → 10.33 ms` (**`1.52×`**) / `22.40 → 19.92 ms` (`1.12×`)
+    - `M=16`: `20.33 → 11.44 ms` (**`1.78×`**, `240 GB/s` end-to-end) / `28.74 → 24.26 ms` (`1.18×`)
+  - End-to-end streaming impact: `dflash2-q4-nativekv` reached **`116.6 tok/s` avg (`184.2 tok/s` `code-pure`)**, `M=8` verify dropped `-1.7 to -2.1 ms/cycle` across every workload, 4-way `omp bench --par 4` rose from `145–160` → **`153–169 tok/s` aggregate** with TTFT p50 down from `447ms` → `292ms`, and greedy parity remained **`EXACT_MATCH=True`**.
+- **Shipped — QSA Fused Masked Verify Dispatch (`arniwesth/omlx@b58530e`):**
+  - Enabled `prefer_masked` for `<= 16` rows on M5 NAX GPUs (`1.23×–2.62×` faster QSA on rank-2 text-only checkpoints across 2.5K–32K context).
+
+## 5. Verification Protocol
 
 Every kernel change must pass:
 1. **Unit numerical accuracy** against the unfused MLX reference (`mx.allclose` in BF16/FP32).
