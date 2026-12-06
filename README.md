@@ -4,6 +4,8 @@ Empirical optimization, Metal 4 / NAX GPU kernel research, and reproducible benc
 
 Companion oMLX fork with custom Metal/NAX kernel patches and rebased PRs: **[arniwesth/omlx](https://github.com/arniwesth/omlx)** (`custom-m5pro` branch).
 
+Interactive GitHub Pages site: **[arniwesth.github.io/qwen4-m5pro-lab](https://arniwesth.github.io/qwen4-m5pro-lab/)** (including the **[Metal 4 / NAX GPU Kernel Stack visual guide](https://arniwesth.github.io/qwen4-m5pro-lab/docs/m5pro-gpu-kernel-stack.html)**).
+
 ---
 
 ## Measured Progression (Apple M5 Pro 48 GB, macOS 27.2.1)
@@ -66,6 +68,7 @@ See [`docs/kernel-roadmap.md`](docs/kernel-roadmap.md) for the full 40-layer col
 ## Repository Layout
 
 ```text
+├── index.html                    # GitHub Pages landing hub (https://arniwesth.github.io/qwen4-m5pro-lab/)
 ├── benchmarks/
 │   ├── bench_sse.py              # Engine-agnostic SSE streaming benchmark (7 coding/14K/tool workloads)
 │   └── bench_dflash2_vs_mtp.py   # Multi-config DFlash2 vs MTP & greedy bit-exact parity runner

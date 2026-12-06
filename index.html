@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>qwen4-m5pro-lab — Apple M5 Pro Metal 4 / NAX Research &amp; Interactive Guides</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --bg-elev: #121826;
+    --bg-card: #161e2e;
+    --bg-code: #0e1420;
+    --border: #253147;
+    --border-hi: #3a4f73;
+    --text: #e6edf7;
+    --text-muted: #9aa9c1;
+    --text-dim: #6f809b;
+    --accent: #60a5fa;
+    --accent-2: #a78bfa;
+    --teal: #2dd4bf;
+    --amber: #fbbf24;
+    --green: #34d399;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+    --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+
+  [data-theme="light"] {
+    --bg: #f6f8fc;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-code: #f1f5f9;
+    --border: #dbe3ef;
+    --border-hi: #b2c2db;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-dim: #64748b;
+    --accent: #2563eb;
+    --accent-2: #7c3aed;
+    --teal: #0d9488;
+    --amber: #d97706;
+    --green: #059669;
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .topnav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  .topnav-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 0.96rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--teal), var(--accent));
+    box-shadow: 0 0 12px var(--teal);
+  }
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .nav-link {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 500;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .nav-link:hover { color: var(--text); background: var(--bg-card); }
+  .theme-btn {
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .theme-btn:hover { border-color: var(--accent); }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 36px 24px 80px;
+  }
+
+  .hero {
+    background: radial-gradient(900px 360px at 85% -15%, color-mix(in srgb, var(--accent) 18%, transparent), transparent),
+                radial-gradient(700px 320px at 10% 110%, color-mix(in srgb, var(--teal) 14%, transparent), transparent),
+                var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 36px 32px;
+    box-shadow: var(--shadow);
+    margin-bottom: 36px;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--teal);
+    background: color-mix(in srgb, var(--teal) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--teal) 30%, transparent);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+  }
+  .hero h1 {
+    margin: 0 0 10px;
+    font-size: clamp(1.8rem, 3.2vw, 2.55rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+  .hero p {
+    margin: 0 0 24px;
+    color: var(--text-muted);
+    font-size: 1.03rem;
+    max-width: 74ch;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
+  .stat {
+    background: color-mix(in srgb, var(--bg-card) 86%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .stat.hi {
+    border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+  }
+  .stat-k {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    font-weight: 700;
+  }
+  .stat-v {
+    font-size: 1.32rem;
+    font-weight: 700;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat.hi .stat-v { color: var(--green); }
+  .stat-s {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  h2 {
+    font-size: 1.35rem;
+    letter-spacing: -0.02em;
+    margin: 0 0 14px;
+  }
+
+  .pages-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 18px;
+    margin-bottom: 40px;
+  }
+  .page-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    text-decoration: none;
+    color: var(--text);
+    box-shadow: var(--shadow);
+    transition: transform 0.16s ease, border-color 0.16s ease;
+  }
+  .page-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+  }
+  .page-card.featured {
+    border-color: color-mix(in srgb, var(--teal) 50%, var(--border));
+    background: linear-gradient(155deg, color-mix(in srgb, var(--teal) 8%, var(--bg-card)), var(--bg-card));
+  }
+  .pill {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .pill-teal { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal); }
+  .pill-blue { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .pill-purple { background: color-mix(in srgb, var(--accent-2) 16%, transparent); color: var(--accent-2); }
+
+  .page-card h3 {
+    margin: 10px 0 8px;
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+  .page-card p {
+    margin: 0 0 16px;
+    color: var(--text-muted);
+    font-size: 0.91rem;
+  }
+  .cta {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .page-card.featured .cta { color: var(--teal); }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    box-shadow: var(--shadow);
+  }
+  .prog-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .prog-row {
+    display: grid;
+    grid-template-columns: 270px 1fr 78px;
+    gap: 12px;
+    align-items: center;
+    font-size: 0.86rem;
+  }
+  @media (max-width: 700px) {
+    .prog-row { grid-template-columns: 1fr; gap: 4px; }
+  }
+  .prog-track {
+    height: 22px;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .prog-bar {
+    height: 100%;
+    border-radius: 6px;
+  }
+  .prog-val {
+    font-family: var(--mono);
+    font-weight: 700;
+    text-align: right;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: var(--teal);
+  }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 0.84rem;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-dot"></span>
+      <span>qwen4-m5pro-lab</span>
+    </a>
+    <div class="nav-actions">
+      <a class="nav-link" href="docs/m5pro-gpu-kernel-stack.html">GPU Kernel Stack</a>
+      <a class="nav-link" href="https://github.com/arniwesth/qwen4-m5pro-lab">GitHub Repo</a>
+      <a class="nav-link" href="https://github.com/arniwesth/omlx/tree/custom-m5pro">oMLX Fork</a>
+      <button class="theme-btn" id="themeToggle" type="button">Light Mode</button>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+  <header class="hero">
+    <div class="eyebrow">Apple M5 Pro 48 GB &bull; 20-Core Metal 4 NAX GPU &bull; ~307 GB/s</div>
+    <h1>Qwen4-35B-A3B M5 Pro Lab</h1>
+    <p>
+      Interactive visualizations, Metal 4 / NAX GPU kernel research, and reproducible end-to-end benchmarks for running
+      <strong>Qwen4-35B-A3B</strong> (30 GDN + 10 QSA layers, 256 routed experts, 262K context) via <strong>MLX + oMLX</strong>.
+    </p>
+    <div class="stats">
+      <div class="stat hi">
+        <div class="stat-k">Daily Driver Avg</div>
+        <div class="stat-v">116.6 tok/s</div>
+        <div class="stat-s">184.2 tok/s on <code>code-pure</code></div>
+      </div>
+      <div class="stat hi">
+        <div class="stat-k">Custom NAX MoE (M=16)</div>
+        <div class="stat-v">20.33 &rarr; 11.44 ms</div>
+        <div class="stat-s">236–240 GB/s (78% peak DRAM)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-k">14K Prefill Speed</div>
+        <div class="stat-v">3,072 tok/s</div>
+        <div class="stat-s">4.55s cold TTFT &bull; 0.72s warm</div>
+      </div>
+      <div class="stat">
+        <div class="stat-k">Active GPU Memory</div>
+        <div class="stat-v">21.4–22.1 GB</div>
+        <div class="stat-s">Full 262K ctx + SSD PLE offload</div>
+      </div>
+    </div>
+  </header>
+
+  <h2>Interactive Explainers &amp; Docs</h2>
+  <div class="pages-grid">
+    <a class="page-card featured" href="docs/m5pro-gpu-kernel-stack.html">
+      <div>
+        <span class="pill pill-teal">Interactive Guide</span>
+        <h3>Apple M5 Pro Metal 4 / NAX GPU Kernel Stack</h3>
+        <p>
+          Visual walkthrough from Python &rarr; MLX lazy graph &rarr; 20 M5 GPU cores: includes an interactive 32-lane
+          <code>BaseNAXFrag</code> 16&times;16 tile explorer, live roofline plot, and 5-launch MoE compaction simulator.
+        </p>
+      </div>
+      <span class="cta">Open Interactive Guide &rarr;</span>
+    </a>
+
+    <a class="page-card" href="https://github.com/arniwesth/qwen4-m5pro-lab/blob/main/docs/kernel-roadmap.md">
+      <div>
+        <span class="pill pill-blue">Roofline Analysis</span>
+        <h3>Metal 4 / NAX Kernel Roadmap</h3>
+        <p>
+          Exact byte-level weight traffic roofline for Qwen4-35B-A3B across <code>M = 1, 3, 6, 8</code>, 40-layer cold-DRAM
+          measurements, and prioritized JIT Metal shader targets.
+        </p>
+      </div>
+      <span class="cta">Read kernel-roadmap.md &rarr;</span>
+    </a>
+
+    <a class="page-card" href="https://github.com/arniwesth/omlx/tree/custom-m5pro">
+      <div>
+        <span class="pill pill-purple">Companion Fork</span>
+        <h3>arniwesth/omlx (<code>custom-m5pro</code>)</h3>
+        <p>
+          Live custom Metal 4 / NAX patches including <code>qwen35_moe_dedup_nax.py</code> (5-launch zero-sync MoE verify)
+          and QSA fused masked verify dispatch for M5 Pro.
+        </p>
+      </div>
+      <span class="cta">Browse oMLX Patches &rarr;</span>
+    </a>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:4px;">Measured Average Decode Progression (7 Workloads, SSE)</h2>
+    <p style="margin:0; font-size:0.87rem; color:var(--text-muted);">
+      All DFlash2 runs verified bit-for-bit greedy parity (<code>temperature=0.0</code>, <code>EXACT_MATCH=True</code>) under <code>caffeinate -dim</code>.
+    </p>
+    <div class="prog-list">
+      <div class="prog-row">
+        <span><code>mlx-lm</code> Server V2</span>
+        <div class="prog-track"><div class="prog-bar" style="width:44.2%; background:#64748b;"></div></div>
+        <span class="prog-val">51.5 t/s</span>
+      </div>
+      <div class="prog-row">
+        <span>Baseline <code>llama.cpp</code> (UD-Q4_K_XL)</span>
+        <div class="prog-track"><div class="prog-bar" style="width:47.9%; background:#64748b;"></div></div>
+        <span class="prog-val">55.8 t/s</span>
+      </div>
+      <div class="prog-row">
+        <span>Tuned <code>llama.cpp</code> (ngram + MTP)</span>
+        <div class="prog-track"><div class="prog-bar" style="width:62.1%; background:#60a5fa;"></div></div>
+        <span class="prog-val">72.4 t/s</span>
+      </div>
+      <div class="prog-row">
+        <span>Stock <code>oMLX 0.8.5</code> (oQ4e-mtp)</span>
+        <div class="prog-track"><div class="prog-bar" style="width:81.6%; background:#818cf8;"></div></div>
+        <span class="prog-val">95.1 t/s</span>
+      </div>
+      <div class="prog-row">
+        <span><code>custom-m5pro</code> DFlash2 Q4 NAX (stock MoE)</span>
+        <div class="prog-track"><div class="prog-bar" style="width:96.4%; background:#2dd4bf;"></div></div>
+        <span class="prog-val">112.4 t/s</span>
+      </div>
+      <div class="prog-row">
+        <strong>Daily Driver + Custom NAX Dedup MoE</strong>
+        <div class="prog-track"><div class="prog-bar" style="width:100%; background:linear-gradient(90deg,#2dd4bf,#34d399);"></div></div>
+        <span class="prog-val" style="color:var(--green);">116.6 t/s</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div>Hosted via GitHub Pages from <code>main</code> &bull; <a href="https://github.com/arniwesth/qwen4-m5pro-lab">arniwesth/qwen4-m5pro-lab</a></div>
+    <div>Apache-2.0 License</div>
+  </footer>
+</main>
+
+<script>
+const btn = document.getElementById("themeToggle");
+btn.addEventListener("click", () => {
+  const html = document.documentElement;
+  const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  html.setAttribute("data-theme", next);
+  btn.textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+});
+</script>
+</body>
+</html>
